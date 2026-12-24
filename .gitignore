@@ -1,0 +1,5 @@
+node_modules/
+.env
+outbox/
+data/subscribers.json
+data/delivery-log.json

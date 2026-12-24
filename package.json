@@ -1,0 +1,17 @@
+{
+  "name": "dec25-email-service",
+  "version": "1.0.0",
+  "description": "Opt-in scheduled December 25 email service with double opt-in, one-click unsubscribe, rate limiting, and idempotent delivery.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "preview": "node src/cli.js preview",
+    "send": "node src/cli.js send",
+    "import": "node src/cli.js import",
+    "test": "node --test"
+  }
+}
