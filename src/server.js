@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CampaignRunner } from './campaign.js';
 import { loadConfig, PROJECT_ROOT } from './config.js';
+import { checkEmail, processEmail } from './emailProcessor.js';
 import { createMailer } from './mailer.js';
 import { createScheduler, getZonedDateParts } from './scheduler.js';
 import { isValidEmail, Store } from './store.js';
@@ -251,6 +252,23 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
           currentLocalTime: `${local.year}-${String(local.month).padStart(2, '0')}-${String(local.day).padStart(2, '0')} ${local.time}`,
           scheduledFor: `${String(config.sendMonth).padStart(2, '0')}-${String(config.sendDay).padStart(2, '0')} ${config.sendTime}`,
         });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/email/check') {
+        const ip = req.socket.remoteAddress || 'unknown';
+        if (!allowSubscribe(ip)) {
+          return sendJson(res, 429, { error: 'Too many requests. Please try again in a minute.' });
+        }
+        const raw = await readBody(req);
+        let body;
+        try {
+          body = parseJsonBody(raw);
+        } catch {
+          return sendJson(res, 400, { error: 'Invalid JSON body.' });
+        }
+        const checkMx = body.checkMx !== undefined ? Boolean(body.checkMx) : true;
+        const result = await checkEmail(body.email, { checkMx });
+        return sendJson(res, result.valid ? 200 : 422, result);
       }
 
       if (req.method === 'POST' && pathname === '/api/subscribe') {
@@ -553,6 +571,69 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
             file,
             content: fs.readFileSync(fullPath, 'utf8'),
           });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/admin/email/process') {
+          const raw = await readBody(req, 256 * 1024);
+          let body = {};
+          try {
+            body = parseJsonBody(raw);
+          } catch {
+            return sendJson(res, 400, { error: 'Invalid JSON body.' });
+          }
+
+          const action = String(body.action || 'verify');
+          if (!['verify', 'subscribe', 'send-test'].includes(action)) {
+            return sendJson(res, 400, { error: 'Invalid action. Use "verify", "subscribe", or "send-test".' });
+          }
+
+          const checkMx = body.checkMx !== undefined ? Boolean(body.checkMx) : true;
+          const preConfirmed = Boolean(body.preConfirmed);
+          const consentSource = String(body.consentSource || 'admin-email-processor').slice(0, 100);
+          const year = body.year || getZonedDateParts(new Date(), config.timezone).year;
+          const ctx = { config, store, mailer, checkMx };
+
+          if (Array.isArray(body.emails)) {
+            const results = [];
+            for (const item of body.emails) {
+              const entry = typeof item === 'string' ? { email: item } : item || {};
+              results.push(
+                await processEmail(
+                  {
+                    email: entry.email,
+                    name: entry.name || '',
+                    action,
+                    preConfirmed,
+                    consentSource,
+                    year,
+                  },
+                  ctx
+                )
+              );
+            }
+            const validCount = results.filter((r) => r.ok).length;
+            return sendJson(res, 200, {
+              ok: true,
+              action,
+              total: results.length,
+              valid: validCount,
+              invalid: results.length - validCount,
+              results,
+            });
+          }
+
+          const result = await processEmail(
+            {
+              email: body.email,
+              name: body.name || '',
+              action,
+              preConfirmed,
+              consentSource,
+              year,
+            },
+            ctx
+          );
+          return sendJson(res, result.ok ? 200 : 422, result);
         }
 
         if (req.method === 'POST' && pathname === '/api/admin/campaign/run') {

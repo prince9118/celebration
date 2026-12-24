@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { CampaignRunner } from '../src/campaign.js';
 import { loadConfig } from '../src/config.js';
+import { checkEmail, processEmail } from '../src/emailProcessor.js';
 import { buildMimeMessage } from '../src/mailer.js';
 import { shouldTriggerSchedule } from '../src/scheduler.js';
 import { createApp } from '../src/server.js';
@@ -365,8 +366,98 @@ test('HTTP server end-to-end subscribe, confirm, admin status, and one-click uns
       body: JSON.stringify({ subject: ' ', headline: 'Hi', greeting: 'Hi', body: 'Hello' }),
     });
     assert.equal(badTplRes.status, 400);
+
+    // Public email check endpoint
+    const checkValidRes = await fetch(`${baseUrl}/api/email/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'Alex@gmial.com', checkMx: false }),
+    });
+    assert.equal(checkValidRes.status, 200);
+    const checkValid = await checkValidRes.json();
+    assert.equal(checkValid.valid, true);
+    assert.equal(checkValid.suggestion, 'alex@gmail.com');
+
+    const checkDisposableRes = await fetch(`${baseUrl}/api/email/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'temp@mailinator.com', checkMx: false }),
+    });
+    assert.equal(checkDisposableRes.status, 422);
+    const checkDisposable = await checkDisposableRes.json();
+    assert.equal(checkDisposable.valid, false);
+    assert.equal(checkDisposable.checks.disposable, true);
+
+    // Admin email process endpoint (batch subscribe + send-test)
+    const processBatchRes = await fetch(`${baseUrl}/api/admin/email/process`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer secret-test-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        action: 'subscribe',
+        preConfirmed: true,
+        checkMx: false,
+        emails: [
+          { email: 'dana@example.com', name: 'Dana' },
+          { email: 'bad-email', name: 'Bad' },
+        ],
+      }),
+    });
+    assert.equal(processBatchRes.status, 200);
+    const processBatch = await processBatchRes.json();
+    assert.equal(processBatch.total, 2);
+    assert.equal(processBatch.valid, 1);
+    assert.equal(processBatch.invalid, 1);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('emailProcessor checks MX records, role-based addresses, and processes send-test', async () => {
+  const dir = createTempDir();
+  const config = loadConfig({
+    DATA_DIR: path.join(dir, 'data'),
+    OUTBOX_DIR: path.join(dir, 'outbox'),
+    MAIL_MODE: 'dry-run',
+  });
+  const store = new Store(config.subscribersFile, config.deliveryLogFile, config.templateFile);
+  const sent = [];
+  const fakeMailer = {
+    async sendEmail(mail) {
+      sent.push(mail);
+      return { provider: 'fake', messageId: '<test@example.com>' };
+    },
+  };
+
+  const mxOk = await checkEmail('noreply@example.com', {
+    checkMx: true,
+    resolveMx: async () => [{ exchange: 'mx.example.com', priority: 10 }],
+  });
+  assert.equal(mxOk.valid, true);
+  assert.equal(mxOk.checks.mx, true);
+  assert.equal(mxOk.checks.roleBased, true);
+
+  const mxMissing = await checkEmail('user@no-such-domain.invalid', {
+    checkMx: true,
+    resolveMx: async () => {
+      const err = new Error('not found');
+      err.code = 'ENOTFOUND';
+      throw err;
+    },
+  });
+  assert.equal(mxMissing.valid, false);
+  assert.equal(mxMissing.checks.mx, false);
+
+  const processed = await processEmail(
+    { email: 'friend@example.com', name: 'Sam', action: 'send-test', year: 2026 },
+    { config, store, mailer: fakeMailer, checkMx: false }
+  );
+  assert.equal(processed.ok, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'friend@example.com');
+
+  fs.rmSync(dir, { recursive: true, force: true });
 });
