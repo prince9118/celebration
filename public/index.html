@@ -7,6 +7,13 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <canvas id="snow-canvas" class="snow-canvas" aria-hidden="true"></canvas>
+  <div class="fairy-lights" aria-hidden="true">
+    <span class="bulb bulb-gold"></span><span class="bulb bulb-red"></span><span class="bulb bulb-green"></span><span class="bulb bulb-ice"></span>
+    <span class="bulb bulb-gold"></span><span class="bulb bulb-red"></span><span class="bulb bulb-green"></span><span class="bulb bulb-ice"></span>
+    <span class="bulb bulb-gold"></span><span class="bulb bulb-red"></span><span class="bulb bulb-green"></span><span class="bulb bulb-ice"></span>
+    <span class="bulb bulb-gold"></span><span class="bulb bulb-red"></span><span class="bulb bulb-green"></span><span class="bulb bulb-ice"></span>
+  </div>
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="/">
@@ -23,7 +30,7 @@
   <main class="container">
     <section class="hero">
       <div>
-        <div class="eyebrow">Annual December 25 Dispatch</div>
+        <div class="eyebrow"><span class="festive-ornament" aria-hidden="true">&#10052;</span> Annual December 25 Dispatch</div>
         <h1>One warm message every December 25.</h1>
         <p class="hero-lead">
           Join our opt-in holiday mailing list to receive a thoughtful greeting once a year on
@@ -124,6 +131,7 @@
     </div>
   </footer>
 
+  <script src="/snow.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -220,7 +220,7 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
         return sendJson(res, 404, { error: 'Frontend admin.html not found' });
       }
 
-      if (req.method === 'GET' && ['/styles.css', '/app.js', '/admin.js'].includes(pathname)) {
+      if (req.method === 'GET' && ['/styles.css', '/app.js', '/admin.js', '/snow.js'].includes(pathname)) {
         if (serveStaticFile(res, pathname.slice(1))) return;
       }
 
