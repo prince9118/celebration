@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Dashboard — Celebration Email Service</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">&#10022;</span>
+        <span>Celebration Admin</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="/">Public Signup</a>
+        <a class="nav-link active" href="/admin">Admin Dashboard</a>
+        <button class="btn btn-secondary btn-sm hidden" id="logout-btn" type="button">Sign out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container admin-main">
+    <!-- Login View -->
+    <section id="login-view" class="auth-wrap">
+      <div class="card signup-card">
+        <h2>Admin Sign In</h2>
+        <p class="card-subtitle">Enter your <code>ADMIN_TOKEN</code> from <code>.env</code> to manage subscribers, preview templates, and run campaigns.</p>
+        <form id="login-form">
+          <div class="field">
+            <label for="token-input">Admin Token</label>
+            <input id="token-input" type="password" placeholder="Paste ADMIN_TOKEN" required autocomplete="off" />
+          </div>
+          <button class="btn btn-primary btn-block" id="login-btn" type="submit">Unlock Dashboard</button>
+        </form>
+        <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- Dashboard View -->
+    <section id="dashboard-view" class="hidden">
+      <div class="page-header">
+        <div>
+          <h1>Campaign Control Center</h1>
+          <p id="schedule-summary">Loading schedule...</p>
+        </div>
+        <div class="header-actions">
+          <span class="badge badge-gold" id="admin-mode-badge">Mode: ...</span>
+          <button class="btn btn-secondary btn-sm" id="refresh-btn" type="button">Refresh</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total</div>
+          <div class="kpi-value" id="kpi-total">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Subscribed</div>
+          <div class="kpi-value" id="kpi-subscribed">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Pending</div>
+          <div class="kpi-value" id="kpi-pending">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Unsubscribed</div>
+          <div class="kpi-value" id="kpi-unsubscribed">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" id="kpi-sent-label">Sent</div>
+          <div class="kpi-value" id="kpi-sent">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Failed</div>
+          <div class="kpi-value" id="kpi-failed">0</div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Campaign Runner -->
+        <section class="card">
+          <div class="card-header">
+            <h2>Run Campaign</h2>
+            <span class="badge badge-evergreen" id="campaign-lock-badge">Idle</span>
+          </div>
+          <form id="campaign-form">
+            <div class="inline-fields">
+              <div class="field">
+                <label for="campaign-year">Year</label>
+                <input id="campaign-year" type="number" min="2024" max="2100" required />
+              </div>
+              <div class="field">
+                <label for="campaign-limit">Limit (optional)</label>
+                <input id="campaign-limit" type="number" min="1" placeholder="All active" />
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input id="campaign-dry-run" type="checkbox" checked />
+              <span>Dry-run mode (write <code>.eml</code> previews to <code>outbox/</code> instead of sending real mail)</span>
+            </label>
+            <button class="btn btn-primary btn-block" id="run-campaign-btn" type="submit">Run Campaign Now</button>
+          </form>
+          <div id="campaign-result" class="alert hidden" role="status"></div>
+        </section>
+
+        <!-- Email Template Preview -->
+        <section class="card">
+          <div class="card-header">
+            <h2>December 25 Template Preview</h2>
+            <div class="header-actions">
+              <input id="preview-name" type="text" value="Alex" aria-label="Preview recipient name" style="width:140px;padding:7px 10px;" />
+              <button class="btn btn-secondary btn-sm" id="preview-refresh-btn" type="button">Update</button>
+            </div>
+          </div>
+          <p style="margin:0 0 10px;font-size:13px;color:var(--text-muted);">
+            Subject: <strong id="preview-subject">Loading...</strong>
+          </p>
+          <iframe id="preview-frame" class="preview-frame" title="Email HTML preview" sandbox=""></iframe>
+        </section>
+      </div>
+
+      <!-- Subscribers -->
+      <section class="card" style="margin-bottom:20px;">
+        <div class="card-header">
+          <h2>Subscribers</h2>
+          <button class="btn btn-secondary btn-sm" id="toggle-import-btn" type="button">Import Opt-In CSV</button>
+        </div>
+
+        <div id="import-panel" class="hidden" style="margin-bottom:18px;padding:16px;background:var(--surface-muted);border-radius:var(--radius-sm);">
+          <form id="import-form">
+            <div class="field">
+              <label for="import-source">Consent Source Label</label>
+              <input id="import-source" type="text" value="admin-csv-optin" required />
+            </div>
+            <div class="field">
+              <label for="import-csv">CSV Rows (email,name — consented subscribers only)</label>
+              <textarea id="import-csv" rows="4" placeholder="email,name&#10;alice@example.com,Alice&#10;bob@example.com,Bob"></textarea>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-primary btn-sm" id="import-submit-btn" type="submit">Import Subscribers</button>
+              <span id="import-status" style="font-size:13px;color:var(--text-muted);"></span>
+            </div>
+          </form>
+        </div>
+
+        <div class="toolbar">
+          <div class="tabs" role="tablist" aria-label="Filter subscribers by status">
+            <button class="tab-btn active" data-filter="all" type="button">All</button>
+            <button class="tab-btn" data-filter="subscribed" type="button">Subscribed</button>
+            <button class="tab-btn" data-filter="pending" type="button">Pending</button>
+            <button class="tab-btn" data-filter="unsubscribed" type="button">Unsubscribed</button>
+          </div>
+          <input id="subscriber-search" class="search-input" type="text" placeholder="Search email or name..." aria-label="Search subscribers" />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Consent Source</th>
+                <th>Updated</th>
+              </tr>
+            </thead>
+            <tbody id="subscribers-tbody">
+              <tr><td colspan="5" class="empty-state">No subscribers loaded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Outbox Viewer -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Outbox <code>.eml</code> Viewer</h2>
+          <span class="badge badge-muted" id="outbox-count-badge">0 files</span>
+        </div>
+        <div class="outbox-grid">
+          <div class="outbox-list" id="outbox-list">
+            <div class="empty-state">No <code>.eml</code> previews yet.</div>
+          </div>
+          <pre class="outbox-viewer" id="outbox-viewer">Select an .eml file on the left to inspect its RFC 5322 headers and body.</pre>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

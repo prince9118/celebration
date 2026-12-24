@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Celebration — December 25 Email Service</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">&#10022;</span>
+        <span id="brand-name">Holiday Greetings</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link active" href="/">Subscribe</a>
+        <a class="nav-link" href="/admin">Admin Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Annual December 25 Dispatch</div>
+        <h1>One warm message every December 25.</h1>
+        <p class="hero-lead">
+          Join our opt-in holiday mailing list to receive a thoughtful greeting once a year on
+          <strong id="schedule-text">December 25</strong>. Built with double opt-in consent,
+          timezone-aware scheduling, and instant one-click unsubscribe.
+        </p>
+
+        <div class="countdown-card" aria-live="polite">
+          <div class="countdown-label">
+            <span id="countdown-heading">Next Scheduled Send</span>
+            <span id="tz-label">UTC</span>
+          </div>
+          <div class="countdown-grid">
+            <div class="countdown-cell">
+              <div class="countdown-value" id="cd-days">--</div>
+              <div class="countdown-unit">Days</div>
+            </div>
+            <div class="countdown-cell">
+              <div class="countdown-value" id="cd-hours">--</div>
+              <div class="countdown-unit">Hours</div>
+            </div>
+            <div class="countdown-cell">
+              <div class="countdown-value" id="cd-mins">--</div>
+              <div class="countdown-unit">Minutes</div>
+            </div>
+            <div class="countdown-cell">
+              <div class="countdown-value" id="cd-secs">--</div>
+              <div class="countdown-unit">Seconds</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="meta-row">
+          <span class="badge badge-evergreen" id="subscriber-count-badge">Loading subscribers...</span>
+          <span class="badge badge-gold" id="mode-badge">Mode: ...</span>
+          <span class="badge badge-muted">RFC 8058 One-Click Unsubscribe</span>
+        </div>
+      </div>
+
+      <div class="card signup-card">
+        <h2>Join the Holiday List</h2>
+        <p class="card-subtitle">Only verified opt-in addresses receive the December 25 greeting.</p>
+
+        <form id="subscribe-form" novalidate>
+          <div class="field">
+            <label for="name">Name (optional)</label>
+            <input id="name" name="name" type="text" placeholder="Alex" autocomplete="name" maxlength="120" />
+          </div>
+
+          <div class="field">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" placeholder="alex@example.com" required autocomplete="email" />
+          </div>
+
+          <label class="checkbox-row">
+            <input id="consent" name="consent" type="checkbox" required />
+            <span>
+              I explicitly opt in to receive an annual December 25 email from
+              <span id="consent-sender">Holiday Greetings</span>.
+            </span>
+          </label>
+
+          <button class="btn btn-primary btn-block" id="submit-btn" type="submit">
+            Subscribe for Dec 25
+          </button>
+        </form>
+
+        <div id="form-feedback" class="alert hidden" role="status"></div>
+        <p class="form-footnote">No spam, no third-party sharing. Unsubscribe anytime with one click.</p>
+      </div>
+    </section>
+
+    <section class="features" aria-label="Service highlights">
+      <article class="card feature-card">
+        <div class="feature-icon" aria-hidden="true">&#10003;</div>
+        <h3>Double Opt-In Consent</h3>
+        <p>Every signup starts as pending until the recipient confirms via their private link, keeping your list clean and compliant.</p>
+      </article>
+
+      <article class="card feature-card">
+        <div class="feature-icon" aria-hidden="true">&#9201;</div>
+        <h3>Timezone-Aware Scheduling</h3>
+        <p>Automatically triggers on December 25 at your configured local time with an idempotent yearly delivery log.</p>
+      </article>
+
+      <article class="card feature-card">
+        <div class="feature-icon" aria-hidden="true">&#9993;</div>
+        <h3>Ready for Any Provider</h3>
+        <p>Test safely in dry-run <code>.eml</code> outbox mode, then switch to SMTP or Resend when your domain and DNS records are verified.</p>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Celebration &mdash; Opt-In December 25 Email Service</span>
+      <span><a href="/health">Service Health</a> &middot; <a href="/admin">Admin Dashboard</a></span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,12 +1,24 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CampaignRunner } from './campaign.js';
-import { loadConfig } from './config.js';
+import { loadConfig, PROJECT_ROOT } from './config.js';
 import { createMailer } from './mailer.js';
 import { createScheduler, getZonedDateParts } from './scheduler.js';
 import { isValidEmail, Store } from './store.js';
-import { renderConfirmationEmail } from './template.js';
+import { renderConfirmationEmail, renderDec25Email } from './template.js';
+
+const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json; charset=utf-8',
+};
 
 function escapeHtml(value) {
   return String(value || '')
@@ -108,78 +120,75 @@ function renderStatusPage({ title, message }) {
 </html>`;
 }
 
-function renderSignupPage(config) {
-  const scheduleLabel = `${String(config.sendMonth).padStart(2, '0')}-${String(config.sendDay).padStart(2, '0')} at ${config.sendTime} (${config.timezone})`;
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(config.fromName)} — December 25 Email List</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f6f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;padding:24px}
-    .card{max-width:460px;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:32px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
-    h1{margin:0 0 8px;font-size:24px;color:#0f3d2e}
-    .lead{margin:0 0 24px;font-size:15px;line-height:1.5;color:#4b5563}
-    label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#374151}
-    input[type="text"],input[type="email"]{width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:15px;margin-bottom:16px}
-    .consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.4;color:#4b5563;margin-bottom:20px;font-weight:400}
-    button{width:100%;padding:12px 16px;border:0;border-radius:8px;background:#0f3d2e;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
-    button:hover{background:#14523e}
-    .note{margin-top:16px;font-size:12px;color:#6b7280;text-align:center}
-    #msg{margin-top:14px;font-size:14px;text-align:center;min-height:20px}
-    .ok{color:#065f46}.err{color:#991b1b}
-  </style>
-</head>
-<body>
-  <main class="card">
-    <h1>December 25 Greeting List</h1>
-    <p class="lead">Subscribe to receive one holiday email every year on <strong>${escapeHtml(scheduleLabel)}</strong>. Double opt-in and one-click unsubscribe included.</p>
-    <form id="sub-form">
-      <label for="name">Name (optional)</label>
-      <input id="name" name="name" type="text" placeholder="Alex" autocomplete="name" />
-      <label for="email">Email address</label>
-      <input id="email" name="email" type="email" placeholder="alex@example.com" required autocomplete="email" />
-      <label class="consent">
-        <input id="consent" name="consent" type="checkbox" required />
-        <span>I explicitly opt in to receive an annual December 25 email from ${escapeHtml(config.fromName)}.</span>
-      </label>
-      <button type="submit">Subscribe</button>
-    </form>
-    <div id="msg" role="status"></div>
-    <p class="note">We never send unsolicited bulk email. You can unsubscribe anytime.</p>
-  </main>
-  <script>
-    const form = document.getElementById('sub-form');
-    const msg = document.getElementById('msg');
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      msg.className = '';
-      msg.textContent = 'Submitting...';
-      try {
-        const res = await fetch('/api/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: document.getElementById('name').value,
-            email: document.getElementById('email').value,
-            consent: document.getElementById('consent').checked,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Subscription failed');
-        msg.className = 'ok';
-        msg.textContent = data.message;
-        form.reset();
-      } catch (err) {
-        msg.className = 'err';
-        msg.textContent = err.message;
+function serveStaticFile(res, relativePath) {
+  const safePath = path.normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/, '');
+  const fullPath = path.resolve(PUBLIC_DIR, safePath);
+  if (!fullPath.startsWith(PUBLIC_DIR + path.sep) && fullPath !== PUBLIC_DIR) {
+    return false;
+  }
+  if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+    return false;
+  }
+  const ext = path.extname(fullPath).toLowerCase();
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const data = fs.readFileSync(fullPath);
+  res.writeHead(200, {
+    'Content-Type': contentType,
+    'Content-Length': data.length,
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(data);
+  return true;
+}
+
+function parseCsvLine(line) {
+  const values = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
       }
-    });
-  </script>
-</body>
-</html>`;
+    } else if (ch === ',' && !inQuotes) {
+      values.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  values.push(current.trim());
+  return values;
+}
+
+function listOutboxFiles(outboxDir) {
+  if (!fs.existsSync(outboxDir)) return [];
+  const entries = [];
+  for (const folder of fs.readdirSync(outboxDir)) {
+    const folderPath = path.join(outboxDir, folder);
+    if (!fs.statSync(folderPath).isDirectory()) continue;
+    for (const file of fs.readdirSync(folderPath)) {
+      if (!file.endsWith('.eml')) continue;
+      const fullPath = path.join(folderPath, file);
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile()) continue;
+      entries.push({
+        folder,
+        file,
+        size: stat.size,
+        modifiedAt: stat.mtime.toISOString(),
+      });
+    }
+  }
+  return entries.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+}
+
+function isSafeSegment(segment) {
+  return typeof segment === 'string' && segment.length > 0 && /^[a-zA-Z0-9._-]+$/.test(segment) && !segment.includes('..');
 }
 
 export function createApp({ config = loadConfig(), logger = console } = {}) {
@@ -195,7 +204,35 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
       const { pathname, searchParams } = url;
 
       if (req.method === 'GET' && pathname === '/') {
-        return sendHtml(res, 200, renderSignupPage(config));
+        if (serveStaticFile(res, 'index.html')) return;
+        return sendJson(res, 404, { error: 'Frontend index.html not found' });
+      }
+
+      if (req.method === 'GET' && (pathname === '/admin' || pathname === '/admin/')) {
+        if (serveStaticFile(res, 'admin.html')) return;
+        return sendJson(res, 404, { error: 'Frontend admin.html not found' });
+      }
+
+      if (req.method === 'GET' && ['/styles.css', '/app.js', '/admin.js'].includes(pathname)) {
+        if (serveStaticFile(res, pathname.slice(1))) return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/public/info') {
+        const local = getZonedDateParts(new Date(), config.timezone);
+        const stats = store.getStats();
+        return sendJson(res, 200, {
+          fromName: config.fromName,
+          emailSubject: config.emailSubject,
+          mailMode: config.mailMode,
+          subscribedCount: stats.subscribed,
+          schedule: {
+            month: config.sendMonth,
+            day: config.sendDay,
+            time: config.sendTime,
+            timezone: config.timezone,
+          },
+          currentLocal: local,
+        });
       }
 
       if (req.method === 'GET' && pathname === '/health') {
@@ -348,6 +385,98 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
         if (req.method === 'GET' && pathname === '/api/admin/subscribers') {
           const list = store.listSubscribers().map(({ confirmToken, unsubscribeToken, ...safe }) => safe);
           return sendJson(res, 200, { count: list.length, subscribers: list });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/admin/subscribers/import') {
+          const raw = await readBody(req, 512 * 1024);
+          let body = {};
+          try {
+            body = parseJsonBody(raw);
+          } catch {
+            return sendJson(res, 400, { error: 'Invalid JSON body.' });
+          }
+
+          const consentSource = String(body.consentSource || 'admin-import').trim().slice(0, 100);
+          let items = [];
+
+          if (Array.isArray(body.subscribers)) {
+            items = body.subscribers;
+          } else if (typeof body.csv === 'string' && body.csv.trim()) {
+            const lines = body.csv
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter(Boolean);
+            if (lines.length > 0) {
+              const header = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+              const hasHeader = header.includes('email');
+              const emailIdx = hasHeader ? header.indexOf('email') : 0;
+              const nameIdx = hasHeader ? header.indexOf('name') : 1;
+              const startIdx = hasHeader ? 1 : 0;
+              for (let i = startIdx; i < lines.length; i += 1) {
+                const cols = parseCsvLine(lines[i]);
+                items.push({ email: cols[emailIdx] || '', name: nameIdx >= 0 ? cols[nameIdx] || '' : '' });
+              }
+            }
+          } else {
+            return sendJson(res, 400, { error: 'Provide either "csv" string or "subscribers" array.' });
+          }
+
+          let added = 0;
+          let skipped = 0;
+          let invalid = 0;
+
+          for (const item of items) {
+            if (!isValidEmail(item?.email)) {
+              invalid += 1;
+              continue;
+            }
+            const resItem = store.addOrUpdateSubscriber({
+              email: item.email,
+              name: item.name || '',
+              consentSource,
+              preConfirmed: true,
+            });
+            if (resItem.alreadySubscribed) skipped += 1;
+            else added += 1;
+          }
+
+          return sendJson(res, 200, { ok: true, added, skipped, invalid, consentSource });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/admin/preview') {
+          const year = Number(searchParams.get('year') || getZonedDateParts(new Date(), config.timezone).year);
+          const name = String(searchParams.get('name') || 'Sample Subscriber').slice(0, 120);
+          const rendered = renderDec25Email({
+            subscriber: {
+              email: 'preview@example.com',
+              name,
+              unsubscribeToken: 'sample-unsubscribe-token',
+            },
+            config,
+            year,
+          });
+          return sendJson(res, 200, { year, ...rendered });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/admin/outbox') {
+          return sendJson(res, 200, { files: listOutboxFiles(config.outboxDir) });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/admin/outbox/file') {
+          const folder = searchParams.get('folder') || '';
+          const file = searchParams.get('file') || '';
+          if (!isSafeSegment(folder) || !isSafeSegment(file) || !file.endsWith('.eml')) {
+            return sendJson(res, 400, { error: 'Invalid folder or filename.' });
+          }
+          const fullPath = path.resolve(config.outboxDir, folder, file);
+          if (!fullPath.startsWith(config.outboxDir + path.sep) || !fs.existsSync(fullPath)) {
+            return sendJson(res, 404, { error: 'Outbox file not found.' });
+          }
+          return sendJson(res, 200, {
+            folder,
+            file,
+            content: fs.readFileSync(fullPath, 'utf8'),
+          });
         }
 
         if (req.method === 'POST' && pathname === '/api/admin/campaign/run') {

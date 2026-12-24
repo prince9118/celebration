@@ -198,6 +198,74 @@ test('HTTP server end-to-end subscribe, confirm, admin status, and one-click uns
     });
     assert.equal(unsubRes.status, 200);
     assert.equal(app.store.getActiveSubscribers().length, 0);
+
+    // Frontend pages & assets
+    const homeRes = await fetch(`${baseUrl}/`);
+    assert.equal(homeRes.status, 200);
+    const homeHtml = await homeRes.text();
+    assert.equal(homeHtml.includes('Join the Holiday List'), true);
+
+    const adminRes = await fetch(`${baseUrl}/admin`);
+    assert.equal(adminRes.status, 200);
+    assert.equal((await adminRes.text()).includes('Campaign Control Center'), true);
+
+    const cssRes = await fetch(`${baseUrl}/styles.css`);
+    assert.equal(cssRes.status, 200);
+    assert.match(cssRes.headers.get('content-type') || '', /text\/css/);
+
+    const infoRes = await fetch(`${baseUrl}/api/public/info`);
+    assert.equal(infoRes.status, 200);
+    const infoData = await infoRes.json();
+    assert.equal(infoData.schedule.month, 12);
+    assert.equal(infoData.schedule.day, 25);
+
+    // Admin preview endpoint
+    const previewRes = await fetch(`${baseUrl}/api/admin/preview?name=Maya&year=2026`, {
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(previewRes.status, 200);
+    const previewData = await previewRes.json();
+    assert.equal(previewData.html.includes('Hi Maya,'), true);
+
+    // Admin CSV import endpoint
+    const importRes = await fetch(`${baseUrl}/api/admin/subscribers/import`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer secret-test-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        consentSource: 'test-csv',
+        csv: 'email,name\ncharlie@example.com,Charlie\nbad-email,Nope',
+      }),
+    });
+    assert.equal(importRes.status, 200);
+    const importData = await importRes.json();
+    assert.equal(importData.added, 1);
+    assert.equal(importData.invalid, 1);
+
+    // Admin outbox listing & file inspection
+    const outboxRes = await fetch(`${baseUrl}/api/admin/outbox`, {
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(outboxRes.status, 200);
+    const outboxData = await outboxRes.json();
+    assert.equal(outboxData.files.length >= 1, true);
+
+    const firstFile = outboxData.files[0];
+    const fileRes = await fetch(
+      `${baseUrl}/api/admin/outbox/file?folder=${encodeURIComponent(firstFile.folder)}&file=${encodeURIComponent(firstFile.file)}`,
+      { headers: { Authorization: 'Bearer secret-test-token' } }
+    );
+    assert.equal(fileRes.status, 200);
+    const fileData = await fileRes.json();
+    assert.match(fileData.content, /MIME-Version: 1\.0/);
+
+    // Path traversal blocked on outbox viewer
+    const traversalRes = await fetch(`${baseUrl}/api/admin/outbox/file?folder=..&file=secret.eml`, {
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(traversalRes.status, 400);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });

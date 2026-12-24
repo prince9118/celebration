@@ -61,7 +61,7 @@ export function loadConfig(overrides = {}) {
     sendMonth: parsePositiveInt(env.SEND_MONTH, 12),
     sendDay: parsePositiveInt(env.SEND_DAY, 25),
     sendTime,
-    timezone: String(env.TIMEZONE || 'UTC'),
+    timezone: String(env.TIMEZONE || 'Asia/Kolkata'),
     schedulerPollSeconds: parsePositiveInt(env.SCHEDULER_POLL_SECONDS, 30),
     mailMode,
     fromName: String(env.FROM_NAME || 'Holiday Greetings'),
