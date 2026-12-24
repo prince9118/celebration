@@ -50,7 +50,7 @@ async function runCli() {
       name: 'Sample Subscriber',
       unsubscribeToken: 'sample-unsubscribe-token',
     };
-    const rendered = renderDec25Email({ subscriber, config, year });
+    const rendered = renderDec25Email({ subscriber, config, year, template: store.getTemplate() });
     const result = await mailer.sendEmail(
       {
         to: subscriber.email,

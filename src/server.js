@@ -8,7 +8,13 @@ import { loadConfig, PROJECT_ROOT } from './config.js';
 import { createMailer } from './mailer.js';
 import { createScheduler, getZonedDateParts } from './scheduler.js';
 import { isValidEmail, Store } from './store.js';
-import { renderConfirmationEmail, renderDec25Email } from './template.js';
+import {
+  getDefaultTemplate,
+  renderConfirmationEmail,
+  renderDec25Email,
+  resolveTemplate,
+  TEMPLATE_PLACEHOLDERS,
+} from './template.js';
 
 const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
 const MIME_TYPES = {
@@ -192,7 +198,7 @@ function isSafeSegment(segment) {
 }
 
 export function createApp({ config = loadConfig(), logger = console } = {}) {
-  const store = new Store(config.subscribersFile, config.deliveryLogFile);
+  const store = new Store(config.subscribersFile, config.deliveryLogFile, config.templateFile);
   const mailer = createMailer(config);
   const campaignRunner = new CampaignRunner({ config, store, mailer, logger });
   const scheduler = createScheduler({ config, campaignRunner, store, logger });
@@ -220,9 +226,10 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
       if (req.method === 'GET' && pathname === '/api/public/info') {
         const local = getZonedDateParts(new Date(), config.timezone);
         const stats = store.getStats();
+        const activeTemplate = resolveTemplate(config, store.getTemplate());
         return sendJson(res, 200, {
           fromName: config.fromName,
-          emailSubject: config.emailSubject,
+          emailSubject: activeTemplate.subject,
           mailMode: config.mailMode,
           subscribedCount: stats.subscribed,
           schedule: {
@@ -443,6 +450,50 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
           return sendJson(res, 200, { ok: true, added, skipped, invalid, consentSource });
         }
 
+        if (req.method === 'GET' && pathname === '/api/admin/template') {
+          const custom = store.getTemplate();
+          const defaults = getDefaultTemplate(config);
+          return sendJson(res, 200, {
+            isCustom: Boolean(custom),
+            template: resolveTemplate(config, custom),
+            defaults,
+            placeholders: TEMPLATE_PLACEHOLDERS,
+          });
+        }
+
+        if (req.method === 'PUT' && pathname === '/api/admin/template') {
+          const raw = await readBody(req, 64 * 1024);
+          let body = {};
+          try {
+            body = parseJsonBody(raw);
+          } catch {
+            return sendJson(res, 400, { error: 'Invalid JSON body.' });
+          }
+
+          const required = ['subject', 'headline', 'greeting', 'body'];
+          for (const key of required) {
+            if (!String(body[key] ?? '').trim()) {
+              return sendJson(res, 400, { error: `Field "${key}" cannot be empty.` });
+            }
+          }
+
+          const saved = store.saveTemplate(body);
+          return sendJson(res, 200, {
+            ok: true,
+            isCustom: true,
+            template: resolveTemplate(config, saved),
+          });
+        }
+
+        if (req.method === 'DELETE' && pathname === '/api/admin/template') {
+          store.resetTemplate();
+          return sendJson(res, 200, {
+            ok: true,
+            isCustom: false,
+            template: getDefaultTemplate(config),
+          });
+        }
+
         if (req.method === 'GET' && pathname === '/api/admin/preview') {
           const year = Number(searchParams.get('year') || getZonedDateParts(new Date(), config.timezone).year);
           const name = String(searchParams.get('name') || 'Sample Subscriber').slice(0, 120);
@@ -454,6 +505,31 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
             },
             config,
             year,
+            template: store.getTemplate(),
+          });
+          return sendJson(res, 200, { year, ...rendered });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/admin/preview') {
+          const raw = await readBody(req, 64 * 1024);
+          let body = {};
+          try {
+            body = parseJsonBody(raw);
+          } catch {
+            return sendJson(res, 400, { error: 'Invalid JSON body.' });
+          }
+          const year = Number(body.year || getZonedDateParts(new Date(), config.timezone).year);
+          const name = String(body.name || 'Sample Subscriber').slice(0, 120);
+          const draft = body.template && typeof body.template === 'object' ? body.template : store.getTemplate();
+          const rendered = renderDec25Email({
+            subscriber: {
+              email: 'preview@example.com',
+              name,
+              unsubscribeToken: 'sample-unsubscribe-token',
+            },
+            config,
+            year,
+            template: draft,
           });
           return sendJson(res, 200, { year, ...rendered });
         }

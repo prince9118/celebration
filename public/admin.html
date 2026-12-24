@@ -78,48 +78,112 @@
         </div>
       </div>
 
-      <div class="dashboard-grid">
-        <!-- Campaign Runner -->
-        <section class="card">
-          <div class="card-header">
-            <h2>Run Campaign</h2>
-            <span class="badge badge-evergreen" id="campaign-lock-badge">Idle</span>
+      <!-- Campaign Runner -->
+      <section class="card" style="margin-bottom:20px;">
+        <div class="card-header">
+          <h2>Run Campaign</h2>
+          <span class="badge badge-evergreen" id="campaign-lock-badge">Idle</span>
+        </div>
+        <form id="campaign-form">
+          <div class="inline-fields" style="grid-template-columns:1fr 1fr 1.6fr;align-items:end;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="campaign-year">Year</label>
+              <input id="campaign-year" type="number" min="2024" max="2100" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="campaign-limit">Limit (optional)</label>
+              <input id="campaign-limit" type="number" min="1" placeholder="All active" />
+            </div>
+            <button class="btn btn-primary" id="run-campaign-btn" type="submit" style="height:42px;">Run Campaign Now</button>
           </div>
-          <form id="campaign-form">
+          <label class="checkbox-row" style="margin:14px 0 0;">
+            <input id="campaign-dry-run" type="checkbox" checked />
+            <span>Dry-run mode (write <code>.eml</code> previews to <code>outbox/</code> instead of sending real mail)</span>
+          </label>
+        </form>
+        <div id="campaign-result" class="alert hidden" role="status"></div>
+      </section>
+
+      <!-- Custom Email Template Editor & Live Preview -->
+      <section class="card" style="margin-bottom:20px;">
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h2>Email Template Editor</h2>
+            <span class="badge badge-muted" id="template-source-badge">Default</span>
+          </div>
+          <div class="header-actions">
+            <label for="preview-name" style="font-size:12px;color:var(--text-muted);font-weight:600;">Preview as:</label>
+            <input id="preview-name" type="text" value="Alex" aria-label="Preview recipient name" style="width:130px;padding:7px 10px;" />
+            <div class="tabs" role="tablist" aria-label="Preview format">
+              <button class="tab-btn active" id="preview-tab-html" type="button">HTML</button>
+              <button class="tab-btn" id="preview-tab-text" type="button">Plain Text</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="template-editor-grid">
+          <form id="template-form">
+            <div class="placeholder-bar">
+              <span>Insert placeholder:</span>
+              <button class="placeholder-chip" type="button" data-token="{{name}}">{{name}}</button>
+              <button class="placeholder-chip" type="button" data-token="{{year}}">{{year}}</button>
+              <button class="placeholder-chip" type="button" data-token="{{nextYear}}">{{nextYear}}</button>
+              <button class="placeholder-chip" type="button" data-token="{{fromName}}">{{fromName}}</button>
+            </div>
+
+            <div class="field">
+              <label for="tpl-subject">Email Subject</label>
+              <input id="tpl-subject" type="text" maxlength="200" required />
+            </div>
+
             <div class="inline-fields">
               <div class="field">
-                <label for="campaign-year">Year</label>
-                <input id="campaign-year" type="number" min="2024" max="2100" required />
+                <label for="tpl-headline">Banner Headline</label>
+                <input id="tpl-headline" type="text" maxlength="120" required />
               </div>
               <div class="field">
-                <label for="campaign-limit">Limit (optional)</label>
-                <input id="campaign-limit" type="number" min="1" placeholder="All active" />
+                <label for="tpl-subtitle">Banner Subtitle</label>
+                <input id="tpl-subtitle" type="text" maxlength="160" />
               </div>
             </div>
-            <label class="checkbox-row">
-              <input id="campaign-dry-run" type="checkbox" checked />
-              <span>Dry-run mode (write <code>.eml</code> previews to <code>outbox/</code> instead of sending real mail)</span>
-            </label>
-            <button class="btn btn-primary btn-block" id="run-campaign-btn" type="submit">Run Campaign Now</button>
-          </form>
-          <div id="campaign-result" class="alert hidden" role="status"></div>
-        </section>
 
-        <!-- Email Template Preview -->
-        <section class="card">
-          <div class="card-header">
-            <h2>December 25 Template Preview</h2>
-            <div class="header-actions">
-              <input id="preview-name" type="text" value="Alex" aria-label="Preview recipient name" style="width:140px;padding:7px 10px;" />
-              <button class="btn btn-secondary btn-sm" id="preview-refresh-btn" type="button">Update</button>
+            <div class="field">
+              <label for="tpl-greeting">Greeting</label>
+              <input id="tpl-greeting" type="text" maxlength="120" required />
             </div>
+
+            <div class="field">
+              <label for="tpl-body">Message Body (blank line starts a new paragraph)</label>
+              <textarea id="tpl-body" class="editor-textarea" rows="5" maxlength="4000" required></textarea>
+            </div>
+
+            <div class="inline-fields">
+              <div class="field">
+                <label for="tpl-closing">Closing Note</label>
+                <input id="tpl-closing" type="text" maxlength="500" />
+              </div>
+              <div class="field">
+                <label for="tpl-signoff">Sign-off</label>
+                <input id="tpl-signoff" type="text" maxlength="120" />
+              </div>
+            </div>
+
+            <div class="header-actions" style="margin-top:6px;">
+              <button class="btn btn-primary" id="save-template-btn" type="submit">Save Template</button>
+              <button class="btn btn-secondary" id="reset-template-btn" type="button">Reset to Default</button>
+            </div>
+            <div id="template-status" class="alert hidden" role="status"></div>
+          </form>
+
+          <div>
+            <p style="margin:0 0 10px;font-size:13px;color:var(--text-muted);">
+              Live Subject: <strong id="preview-subject">Loading...</strong>
+            </p>
+            <iframe id="preview-frame" class="preview-frame" title="Email HTML preview" sandbox=""></iframe>
+            <pre id="preview-text-pane" class="preview-text-pane hidden"></pre>
           </div>
-          <p style="margin:0 0 10px;font-size:13px;color:var(--text-muted);">
-            Subject: <strong id="preview-subject">Loading...</strong>
-          </p>
-          <iframe id="preview-frame" class="preview-frame" title="Email HTML preview" sandbox=""></iframe>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <!-- Subscribers -->
       <section class="card" style="margin-bottom:20px;">

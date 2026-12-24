@@ -112,13 +112,23 @@ test('campaign runner is idempotent per year and skips already-sent subscribers'
   store.addOrUpdateSubscriber({ email: 'b@example.com', name: 'B', preConfirmed: true });
   store.addOrUpdateSubscriber({ email: 'pending@example.com', name: 'P', preConfirmed: false });
 
-  const sentTo = [];
+  const sentMessages = [];
   const fakeMailer = {
     async sendEmail(mail) {
-      sentTo.push(mail.to);
+      sentMessages.push(mail);
       return { provider: 'fake', messageId: `<${mail.to}>` };
     },
   };
+
+  store.saveTemplate({
+    subject: 'Custom Holiday Note {{year}}',
+    headline: 'Joyful Season',
+    subtitle: '',
+    greeting: 'Hello {{name}},',
+    body: 'Wishing you the best in {{nextYear}}.',
+    closing: '',
+    signOff: 'Warmly,',
+  });
 
   const runner = new CampaignRunner({ config, store, mailer: fakeMailer, logger: { log() {} } });
 
@@ -126,13 +136,15 @@ test('campaign runner is idempotent per year and skips already-sent subscribers'
   assert.equal(firstRun.eligible, 2);
   assert.equal(firstRun.sent, 2);
   assert.equal(firstRun.failed, 0);
-  assert.deepEqual(sentTo, ['a@example.com', 'b@example.com']);
+  assert.deepEqual(sentMessages.map((m) => m.to), ['a@example.com', 'b@example.com']);
+  assert.equal(sentMessages[0].subject, 'Custom Holiday Note 2026');
+  assert.equal(sentMessages[0].html.includes('Hello A,'), true);
 
   const secondRun = await runner.run({ year: 2026, dryRun: false });
   assert.equal(secondRun.eligible, 0);
   assert.equal(secondRun.alreadySent, 2);
   assert.equal(secondRun.sent, 0);
-  assert.equal(sentTo.length, 2);
+  assert.equal(sentMessages.length, 2);
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -266,6 +278,93 @@ test('HTTP server end-to-end subscribe, confirm, admin status, and one-click uns
       headers: { Authorization: 'Bearer secret-test-token' },
     });
     assert.equal(traversalRes.status, 400);
+
+    // Custom template editor API: default -> draft preview -> save -> verify -> reset
+    const getTplDefault = await fetch(`${baseUrl}/api/admin/template`, {
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(getTplDefault.status, 200);
+    const defaultData = await getTplDefault.json();
+    assert.equal(defaultData.isCustom, false);
+
+    // Draft preview does not persist
+    const draftPreviewRes = await fetch(`${baseUrl}/api/admin/preview`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer secret-test-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Riya',
+        year: 2026,
+        template: {
+          subject: 'Cheers {{name}} for {{nextYear}}!',
+          headline: 'Warm Wishes',
+          greeting: 'Namaste {{name}},',
+          body: 'Paragraph one.\n\nParagraph two with <img src=x onerror=alert(1)>.',
+          closing: 'See you next year!',
+          signOff: 'Best,',
+        },
+      }),
+    });
+    assert.equal(draftPreviewRes.status, 200);
+    const draftPreview = await draftPreviewRes.json();
+    assert.equal(draftPreview.subject, 'Cheers Riya for 2027!');
+    assert.equal(draftPreview.html.includes('Namaste Riya,'), true);
+    assert.equal(draftPreview.html.includes('<img'), false);
+    assert.equal(draftPreview.html.includes('&lt;img src=x onerror=alert(1)&gt;'), true);
+    assert.equal(draftPreview.text.includes('Paragraph one.'), true);
+
+    // Save custom template
+    const saveTplRes = await fetch(`${baseUrl}/api/admin/template`, {
+      method: 'PUT',
+      headers: {
+        Authorization: 'Bearer secret-test-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        subject: 'Custom Subject {{year}}',
+        headline: 'Merry Dec 25!',
+        subtitle: 'From {{fromName}}',
+        greeting: 'Hey {{name}},',
+        body: 'Custom body for {{nextYear}}!',
+        closing: 'Happy holidays.',
+        signOff: 'Cheers,',
+      }),
+    });
+    assert.equal(saveTplRes.status, 200);
+    const savedTpl = await saveTplRes.json();
+    assert.equal(savedTpl.isCustom, true);
+
+    // GET preview uses saved custom template
+    const savedPreviewRes = await fetch(`${baseUrl}/api/admin/preview?name=Dev&year=2026`, {
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(savedPreviewRes.status, 200);
+    const savedPreview = await savedPreviewRes.json();
+    assert.equal(savedPreview.subject, 'Custom Subject 2026');
+    assert.equal(savedPreview.html.includes('Hey Dev,'), true);
+    assert.equal(savedPreview.html.includes('Custom body for 2027!'), true);
+
+    // Reset template to default
+    const resetTplRes = await fetch(`${baseUrl}/api/admin/template`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(resetTplRes.status, 200);
+    const resetData = await resetTplRes.json();
+    assert.equal(resetData.isCustom, false);
+
+    // Validation rejects empty required field
+    const badTplRes = await fetch(`${baseUrl}/api/admin/template`, {
+      method: 'PUT',
+      headers: {
+        Authorization: 'Bearer secret-test-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ subject: ' ', headline: 'Hi', greeting: 'Hi', body: 'Hello' }),
+    });
+    assert.equal(badTplRes.status, 400);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });

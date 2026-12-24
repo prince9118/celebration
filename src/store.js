@@ -36,11 +36,13 @@ function writeJsonAtomic(filePath, data) {
 }
 
 export class Store {
-  constructor(subscribersFile, deliveryLogFile) {
+  constructor(subscribersFile, deliveryLogFile, templateFile) {
     this.subscribersFile = subscribersFile;
     this.deliveryLogFile = deliveryLogFile;
+    this.templateFile = templateFile || path.join(path.dirname(subscribersFile), 'template.json');
     ensureDir(path.dirname(subscribersFile));
     ensureDir(path.dirname(deliveryLogFile));
+    ensureDir(path.dirname(this.templateFile));
   }
 
   listSubscribers() {
@@ -159,5 +161,33 @@ export class Store {
       updatedAt: new Date().toISOString(),
     };
     writeJsonAtomic(this.deliveryLogFile, log);
+  }
+
+  getTemplate() {
+    if (!fs.existsSync(this.templateFile)) return null;
+    const data = readJson(this.templateFile, null);
+    return data && typeof data === 'object' ? data : null;
+  }
+
+  saveTemplate(fields) {
+    const clean = (value, max) => String(value ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
+    const template = {
+      subject: clean(fields.subject, 200),
+      headline: clean(fields.headline, 120),
+      subtitle: clean(fields.subtitle, 160),
+      greeting: clean(fields.greeting, 120),
+      body: clean(fields.body, 4000),
+      closing: clean(fields.closing, 500),
+      signOff: clean(fields.signOff, 120),
+      updatedAt: new Date().toISOString(),
+    };
+    writeJsonAtomic(this.templateFile, template);
+    return template;
+  }
+
+  resetTemplate() {
+    if (fs.existsSync(this.templateFile)) {
+      fs.unlinkSync(this.templateFile);
+    }
   }
 }

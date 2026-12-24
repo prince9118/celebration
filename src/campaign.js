@@ -35,6 +35,7 @@ export class CampaignRunner {
 
     try {
       const subscribers = this.store.getActiveSubscribers();
+      const customTemplate = this.store.getTemplate?.() || null;
       const deliveryMap = dryRun ? {} : this.store.getYearDeliveryMap(targetYear);
       const queue = [];
 
@@ -58,6 +59,7 @@ export class CampaignRunner {
             subscriber,
             config: this.config,
             year: targetYear,
+            template: customTemplate,
           });
 
           const startedMs = Date.now();

@@ -1,3 +1,10 @@
+export const TEMPLATE_PLACEHOLDERS = [
+  { token: '{{name}}', description: 'Subscriber name (falls back to "friend")' },
+  { token: '{{year}}', description: 'Campaign year (e.g. 2026)' },
+  { token: '{{nextYear}}', description: 'Following year (e.g. 2027)' },
+  { token: '{{fromName}}', description: 'Configured sender name' },
+];
+
 function escapeHtml(value) {
   return String(value || '')
     .replace(/&/g, '&amp;')
@@ -7,29 +14,97 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-export function renderDec25Email({ subscriber, config, year }) {
+function interpolate(text, vars) {
+  return String(text ?? '').replace(/\{\{\s*(name|year|nextYear|fromName)\s*\}\}/g, (_, key) => vars[key] ?? '');
+}
+
+function textToHtmlParagraphs(text, baseStyle) {
+  const blocks = String(text || '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+
+  if (blocks.length === 0) return '';
+  return blocks
+    .map((block) => `<p style="${baseStyle}">${escapeHtml(block).replace(/\n/g, '<br />')}</p>`)
+    .join('\n              ');
+}
+
+export function getDefaultTemplate(config) {
+  return {
+    subject: config.emailSubject,
+    headline: 'Happy December 25!',
+    subtitle: "Season's Greetings {{year}}",
+    greeting: 'Hi {{name}},',
+    body: 'Wishing you a warm, peaceful, and joyful December 25th, along with health and happiness in {{nextYear}}!',
+    closing: 'Thank you for opting in to receive our annual holiday note.',
+    signOff: 'Warm regards,',
+  };
+}
+
+export function resolveTemplate(config, customTemplate = null) {
+  const defaults = getDefaultTemplate(config);
+  if (!customTemplate || typeof customTemplate !== 'object') {
+    return { ...defaults };
+  }
+  const resolved = { ...defaults };
+  for (const key of Object.keys(defaults)) {
+    const val = customTemplate[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      resolved[key] = val.trim();
+    }
+  }
+  if (customTemplate.updatedAt) {
+    resolved.updatedAt = customTemplate.updatedAt;
+  }
+  return resolved;
+}
+
+export function renderDec25Email({ subscriber, config, year, template = null }) {
+  const numYear = Number(year);
   const displayName = subscriber.name ? subscriber.name.trim() : 'friend';
-  const safeName = escapeHtml(displayName);
+  const vars = {
+    name: displayName,
+    year: String(numYear),
+    nextYear: String(numYear + 1),
+    fromName: config.fromName,
+  };
+
+  const active = resolveTemplate(config, template);
+  const subject = interpolate(active.subject, vars);
+  const headline = interpolate(active.headline, vars);
+  const subtitle = interpolate(active.subtitle, vars);
+  const greeting = interpolate(active.greeting, vars);
+  const bodyText = interpolate(active.body, vars);
+  const closing = interpolate(active.closing, vars);
+  const signOff = interpolate(active.signOff, vars);
+
   const safeFromName = escapeHtml(config.fromName);
   const safeAddress = escapeHtml(config.mailingAddress);
   const unsubscribeUrl = `${config.baseUrl}/unsubscribe?token=${encodeURIComponent(subscriber.unsubscribeToken)}`;
   const safeUnsubscribeUrl = escapeHtml(unsubscribeUrl);
-  const subject = config.emailSubject;
 
-  const text = [
-    `Hi ${displayName},`,
+  const textParts = [greeting, '', bodyText];
+  if (closing) textParts.push('', closing);
+  textParts.push(
     '',
-    `Wishing you a warm, joyful December 25th and a wonderful year ahead in ${Number(year) + 1}!`,
-    '',
-    'Thank you for subscribing to our annual holiday message.',
-    '',
-    `Warm regards,`,
+    signOff,
     config.fromName,
     '',
     '---',
     config.mailingAddress,
-    `Unsubscribe anytime: ${unsubscribeUrl}`,
-  ].join('\n');
+    `Unsubscribe anytime: ${unsubscribeUrl}`
+  );
+  const text = textParts.join('\n');
+
+  const bodyHtml = textToHtmlParagraphs(bodyText, 'margin:0 0 16px;font-size:16px;line-height:1.6;');
+  const closingHtml = closing
+    ? `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4b5563;">${escapeHtml(closing).replace(/\n/g, '<br />')}</p>`
+    : '';
+  const subtitleHtml = subtitle
+    ? `<p style="margin:8px 0 0;font-size:14px;color:#d1fae5;">${escapeHtml(subtitle)}</p>`
+    : '';
 
   const html = `<!doctype html>
 <html lang="en">
@@ -45,21 +120,17 @@ export function renderDec25Email({ subscriber, config, year }) {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
           <tr>
             <td style="background:#0f3d2e;color:#ffffff;padding:28px 32px;text-align:center;">
-              <h1 style="margin:0;font-size:24px;font-weight:700;letter-spacing:-0.01em;">Happy December 25!</h1>
-              <p style="margin:8px 0 0;font-size:14px;color:#d1fae5;">Season's Greetings ${escapeHtml(String(year))}</p>
+              <h1 style="margin:0;font-size:24px;font-weight:700;letter-spacing:-0.01em;">${escapeHtml(headline)}</h1>
+              ${subtitleHtml}
             </td>
           </tr>
           <tr>
             <td style="padding:32px;">
-              <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">Hi ${safeName},</p>
-              <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
-                Wishing you a warm, peaceful, and joyful December 25th, along with health and happiness in ${Number(year) + 1}!
-              </p>
-              <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4b5563;">
-                Thank you for opting in to receive our annual holiday note.
-              </p>
+              <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">${escapeHtml(greeting)}</p>
+              ${bodyHtml}
+              ${closingHtml}
               <p style="margin:0;font-size:16px;line-height:1.6;">
-                Warm regards,<br />
+                ${escapeHtml(signOff)}<br />
                 <strong>${safeFromName}</strong>
               </p>
             </td>

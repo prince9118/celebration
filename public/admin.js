@@ -3,6 +3,19 @@ const TOKEN_KEY = 'celebration_admin_token';
 let allSubscribers = [];
 let activeFilter = 'all';
 let currentYear = new Date().getFullYear();
+let activeTemplateField = null;
+let previewDebounceTimer = null;
+let previewMode = 'html';
+
+const TEMPLATE_FIELD_IDS = {
+  subject: 'tpl-subject',
+  headline: 'tpl-headline',
+  subtitle: 'tpl-subtitle',
+  greeting: 'tpl-greeting',
+  body: 'tpl-body',
+  closing: 'tpl-closing',
+  signOff: 'tpl-signoff',
+};
 
 function getToken() {
   return sessionStorage.getItem(TOKEN_KEY) || '';
@@ -151,14 +164,62 @@ async function loadSubscribers() {
   renderSubscribers();
 }
 
-async function loadPreview() {
+function readTemplateForm() {
+  const draft = {};
+  for (const [key, id] of Object.entries(TEMPLATE_FIELD_IDS)) {
+    draft[key] = document.getElementById(id).value;
+  }
+  return draft;
+}
+
+function populateTemplateForm(template, isCustom) {
+  for (const [key, id] of Object.entries(TEMPLATE_FIELD_IDS)) {
+    document.getElementById(id).value = template[key] ?? '';
+  }
+  const badge = document.getElementById('template-source-badge');
+  badge.textContent = isCustom ? 'Custom Saved' : 'Default';
+  badge.className = isCustom ? 'badge badge-gold' : 'badge badge-muted';
+}
+
+function showTemplateStatus(type, message) {
+  const el = document.getElementById('template-status');
+  el.className = `alert alert-${type}`;
+  el.textContent = message;
+}
+
+async function loadTemplate() {
+  const data = await adminFetch('/api/admin/template');
+  populateTemplateForm(data.template, data.isCustom);
+}
+
+async function loadPreview(draftTemplate = null) {
   const name = document.getElementById('preview-name').value.trim() || 'Alex';
-  const year = document.getElementById('campaign-year').value || currentYear;
-  const data = await adminFetch(
-    `/api/admin/preview?name=${encodeURIComponent(name)}&year=${encodeURIComponent(year)}`
-  );
+  const year = Number(document.getElementById('campaign-year').value || currentYear);
+  const template = draftTemplate || readTemplateForm();
+
+  const data = await adminFetch('/api/admin/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, year, template }),
+  });
   document.getElementById('preview-subject').textContent = data.subject;
   document.getElementById('preview-frame').srcdoc = data.html;
+  document.getElementById('preview-text-pane').textContent = data.text;
+}
+
+function scheduleLivePreview() {
+  clearTimeout(previewDebounceTimer);
+  previewDebounceTimer = setTimeout(() => {
+    loadPreview(readTemplateForm()).catch(console.error);
+  }, 200);
+}
+
+function setPreviewMode(mode) {
+  previewMode = mode;
+  document.getElementById('preview-tab-html').classList.toggle('active', mode === 'html');
+  document.getElementById('preview-tab-text').classList.toggle('active', mode === 'text');
+  document.getElementById('preview-frame').classList.toggle('hidden', mode !== 'html');
+  document.getElementById('preview-text-pane').classList.toggle('hidden', mode !== 'text');
 }
 
 async function loadOutbox() {
@@ -212,7 +273,8 @@ async function loadOutbox() {
 }
 
 async function refreshAll() {
-  await Promise.all([loadStatus(), loadSubscribers(), loadPreview(), loadOutbox()]);
+  await Promise.all([loadStatus(), loadSubscribers(), loadTemplate(), loadOutbox()]);
+  await loadPreview(readTemplateForm());
 }
 
 // Event wiring
@@ -250,8 +312,69 @@ document.getElementById('refresh-btn').addEventListener('click', () => {
   refreshAll().catch(console.error);
 });
 
-document.getElementById('preview-refresh-btn').addEventListener('click', () => {
-  loadPreview().catch(console.error);
+// Template editor event wiring
+for (const id of Object.values(TEMPLATE_FIELD_IDS)) {
+  const el = document.getElementById(id);
+  el.addEventListener('focus', () => {
+    activeTemplateField = el;
+  });
+  el.addEventListener('input', scheduleLivePreview);
+}
+
+document.getElementById('preview-name').addEventListener('input', scheduleLivePreview);
+document.getElementById('campaign-year').addEventListener('change', scheduleLivePreview);
+document.getElementById('preview-tab-html').addEventListener('click', () => setPreviewMode('html'));
+document.getElementById('preview-tab-text').addEventListener('click', () => setPreviewMode('text'));
+
+document.querySelectorAll('.placeholder-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const token = chip.dataset.token;
+    const target = activeTemplateField || document.getElementById('tpl-body');
+    const start = target.selectionStart ?? target.value.length;
+    const end = target.selectionEnd ?? target.value.length;
+    target.value = target.value.slice(0, start) + token + target.value.slice(end);
+    target.focus();
+    const nextPos = start + token.length;
+    target.setSelectionRange(nextPos, nextPos);
+    scheduleLivePreview();
+  });
+});
+
+document.getElementById('template-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const btn = document.getElementById('save-template-btn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  try {
+    const data = await adminFetch('/api/admin/template', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(readTemplateForm()),
+    });
+    populateTemplateForm(data.template, data.isCustom);
+    await loadPreview(data.template);
+    showTemplateStatus('success', 'Custom template saved. Future December 25 emails and previews will use it.');
+  } catch (err) {
+    showTemplateStatus('error', err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Template';
+  }
+});
+
+document.getElementById('reset-template-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('reset-template-btn');
+  btn.disabled = true;
+  try {
+    const data = await adminFetch('/api/admin/template', { method: 'DELETE' });
+    populateTemplateForm(data.template, data.isCustom);
+    await loadPreview(data.template);
+    showTemplateStatus('info', 'Template reset to the default greeting.');
+  } catch (err) {
+    showTemplateStatus('error', err.message);
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 document.getElementById('toggle-import-btn').addEventListener('click', () => {

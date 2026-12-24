@@ -3,3 +3,4 @@ node_modules/
 outbox/
 data/subscribers.json
 data/delivery-log.json
+data/template.json

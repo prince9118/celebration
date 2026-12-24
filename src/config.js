@@ -85,5 +85,6 @@ export function loadConfig(overrides = {}) {
     outboxDir,
     subscribersFile: path.join(dataDir, 'subscribers.json'),
     deliveryLogFile: path.join(dataDir, 'delivery-log.json'),
+    templateFile: path.join(dataDir, 'template.json'),
   };
 }

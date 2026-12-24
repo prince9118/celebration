@@ -8,7 +8,7 @@ A zero-dependency Node.js (>= 20) email service that schedules and sends an annu
 
 - **Web Frontend (`public/`):**
   - Public opt-in signup page (`/`) with live countdown to December 25
-  - Admin dashboard (`/admin`) with KPI cards, subscriber search & filter tabs, CSV importer, live email template preview, manual campaign trigger, and `.eml` outbox viewer
+  - Admin dashboard (`/admin`) with KPI cards, subscriber search & filter tabs, CSV importer, custom email template editor with live HTML/text preview & placeholder chips, manual campaign trigger, and `.eml` outbox viewer
 - **Signup web UI & API** (`GET /`, `POST /api/subscribe`, `GET /api/public/info`) with explicit consent checkbox and rate limiting
 - **Double opt-in confirmation** (`GET /confirm?token=...`)
 - **One-click unsubscribe** (`GET` and RFC 8058 `POST /unsubscribe?token=...`) with `List-Unsubscribe` and `List-Unsubscribe-Post` MIME headers
@@ -70,7 +70,8 @@ All `/api/admin/*` routes require `Authorization: Bearer <ADMIN_TOKEN>`.
 - `GET /api/admin/status` — subscriber counts, schedule info, and campaign delivery progress
 - `GET /api/admin/subscribers` — list subscribers (tokens redacted)
 - `POST /api/admin/subscribers/import` — import pre-consented subscribers from CSV or JSON
-- `GET /api/admin/preview?name=...&year=...` — render a live HTML/text preview of the December 25 template
+- `GET /api/admin/template`, `PUT /api/admin/template`, `DELETE /api/admin/template` — view, save, or reset the custom December 25 email template (supports `{{name}}`, `{{year}}`, `{{nextYear}}`, `{{fromName}}`)
+- `GET /api/admin/preview?name=...&year=...` and `POST /api/admin/preview` — render live HTML/text previews of the saved or draft template
 - `GET /api/admin/outbox` and `GET /api/admin/outbox/file?folder=...&file=...` — inspect generated `.eml` files
 - `POST /api/admin/campaign/run` — manually trigger a send (`{ "year": 2026, "dryRun": true, "limit": 10 }`)
 
