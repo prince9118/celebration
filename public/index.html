@@ -21,6 +21,7 @@
         <span id="brand-name">Holiday Greetings</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
+        <button class="btn btn-secondary btn-sm" id="snow-toggle-btn" type="button" aria-pressed="true">Snow: On</button>
         <a class="nav-link active" href="/">Subscribe</a>
         <a class="nav-link" href="/admin">Admin Dashboard</a>
       </nav>
@@ -83,6 +84,7 @@
           <div class="field">
             <label for="email">Email address</label>
             <input id="email" name="email" type="email" placeholder="alex@example.com" required autocomplete="email" />
+            <div id="email-hint" class="field-hint" aria-live="polite"></div>
           </div>
 
           <label class="checkbox-row">

@@ -924,6 +924,33 @@ tbody tr:hover {
   border: 1px solid rgba(255, 214, 120, 0.25);
 }
 
+.suggestion-btn {
+  border: 0;
+  background: transparent;
+  color: var(--evergreen);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0 2px;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.field-hint {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  min-height: 18px;
+}
+
+.field-hint.warn {
+  color: var(--warning);
+}
+
+.field-hint.ok {
+  color: var(--success);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bulb,
   .festive-ornament {

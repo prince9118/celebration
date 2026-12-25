@@ -108,6 +108,63 @@ function showFeedback(type, message) {
 
 const form = document.getElementById('subscribe-form');
 const submitBtn = document.getElementById('submit-btn');
+const emailInput = document.getElementById('email');
+const emailHint = document.getElementById('email-hint');
+const snowToggleBtn = document.getElementById('snow-toggle-btn');
+
+if (snowToggleBtn) {
+  snowToggleBtn.addEventListener('click', () => {
+    const canvas = document.getElementById('snow-canvas');
+    if (!canvas) return;
+    const isHidden = canvas.classList.toggle('hidden');
+    snowToggleBtn.setAttribute('aria-pressed', String(!isHidden));
+    snowToggleBtn.textContent = isHidden ? 'Snow: Off' : 'Snow: On';
+  });
+}
+
+let emailCheckTimer = null;
+emailInput.addEventListener('input', () => {
+  clearTimeout(emailCheckTimer);
+  const value = emailInput.value.trim();
+  if (!value || !value.includes('@')) {
+    emailHint.className = 'field-hint';
+    emailHint.textContent = '';
+    return;
+  }
+  emailCheckTimer = setTimeout(async () => {
+    try {
+      const res = await fetch('/api/email/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: value, checkMx: false }),
+      });
+      const data = await res.json();
+      emailHint.textContent = '';
+      if (data.suggestion) {
+        emailHint.className = 'field-hint warn';
+        emailHint.append('Did you mean ');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'suggestion-btn';
+        btn.textContent = data.suggestion;
+        btn.addEventListener('click', () => {
+          emailInput.value = data.suggestion;
+          emailHint.className = 'field-hint ok';
+          emailHint.textContent = 'Email updated.';
+        });
+        emailHint.append(btn, '?');
+      } else if (!data.valid && data.reason) {
+        emailHint.className = 'field-hint warn';
+        emailHint.textContent = data.reason;
+      } else if (data.valid) {
+        emailHint.className = 'field-hint ok';
+        emailHint.textContent = 'Looks good!';
+      }
+    } catch {
+      // Ignore transient check errors
+    }
+  }, 300);
+});
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
