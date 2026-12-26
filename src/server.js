@@ -412,6 +412,45 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
           return sendJson(res, 200, { count: list.length, subscribers: list });
         }
 
+        if (req.method === 'GET' && pathname === '/api/admin/subscribers/export') {
+          const list = store.listSubscribers();
+          const escapeCsv = (val) => {
+            const s = String(val ?? '');
+            return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+          };
+          const rows = [
+            'email,name,status,consentSource,consentedAt,createdAt',
+            ...list.map((s) =>
+              [s.email, s.name, s.status, s.consentSource, s.consentedAt || '', s.createdAt].map(escapeCsv).join(',')
+            ),
+          ];
+          const csv = rows.join('\n') + '\n';
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="subscribers.csv"',
+            'Content-Length': Buffer.byteLength(csv),
+            'X-Content-Type-Options': 'nosniff',
+          });
+          res.end(csv);
+          return;
+        }
+
+        const unsubMatch = pathname.match(/^\/api\/admin\/subscribers\/([^/]+)\/unsubscribe$/);
+        if (req.method === 'POST' && unsubMatch) {
+          const id = decodeURIComponent(unsubMatch[1]);
+          const updated = store.unsubscribeById(id);
+          if (!updated) return sendJson(res, 404, { error: 'Subscriber not found.' });
+          return sendJson(res, 200, { ok: true, id: updated.id, status: updated.status });
+        }
+
+        const deleteMatch = pathname.match(/^\/api\/admin\/subscribers\/([^/]+)$/);
+        if (req.method === 'DELETE' && deleteMatch) {
+          const id = decodeURIComponent(deleteMatch[1]);
+          const deleted = store.deleteById(id);
+          if (!deleted) return sendJson(res, 404, { error: 'Subscriber not found.' });
+          return sendJson(res, 200, { ok: true, id });
+        }
+
         if (req.method === 'POST' && pathname === '/api/admin/subscribers/import') {
           const raw = await readBody(req, 512 * 1024);
           let body = {};

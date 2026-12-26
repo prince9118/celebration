@@ -111,6 +111,28 @@
         <div id="campaign-result" class="alert hidden" role="status"></div>
       </section>
 
+      <!-- Send Test Email -->
+      <section class="card" style="margin-bottom:20px;">
+        <div class="card-header">
+          <h2>Send Test Email</h2>
+          <span class="badge badge-muted">Uses active template</span>
+        </div>
+        <form id="test-email-form">
+          <div class="inline-fields" style="grid-template-columns:1.4fr 1fr 1fr;align-items:end;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="test-email-to">Recipient Email</label>
+              <input id="test-email-to" type="email" placeholder="you@example.com" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="test-email-name">Recipient Name</label>
+              <input id="test-email-name" type="text" placeholder="Alex" />
+            </div>
+            <button class="btn btn-secondary" id="send-test-btn" type="submit" style="height:42px;">Send Test Email</button>
+          </div>
+        </form>
+        <div id="test-email-result" class="alert hidden" role="status"></div>
+      </section>
+
       <!-- Custom Email Template Editor & Live Preview -->
       <section class="card" style="margin-bottom:20px;">
         <div class="card-header">
@@ -196,7 +218,10 @@
       <section class="card" style="margin-bottom:20px;">
         <div class="card-header">
           <h2>Subscribers</h2>
-          <button class="btn btn-secondary btn-sm" id="toggle-import-btn" type="button">Import Opt-In CSV</button>
+          <div class="header-actions">
+            <button class="btn btn-secondary btn-sm" id="export-csv-btn" type="button">Export CSV</button>
+            <button class="btn btn-secondary btn-sm" id="toggle-import-btn" type="button">Import Opt-In CSV</button>
+          </div>
         </div>
 
         <div id="import-panel" class="hidden" style="margin-bottom:18px;padding:16px;background:var(--surface-muted);border-radius:var(--radius-sm);">
@@ -235,10 +260,11 @@
                 <th>Status</th>
                 <th>Consent Source</th>
                 <th>Updated</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="subscribers-tbody">
-              <tr><td colspan="5" class="empty-state">No subscribers loaded yet.</td></tr>
+              <tr><td colspan="6" class="empty-state">No subscribers loaded yet.</td></tr>
             </tbody>
           </table>
         </div>

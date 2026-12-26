@@ -97,7 +97,7 @@ function renderSubscribers() {
   if (filtered.length === 0) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 5;
+    cell.colSpan = 6;
     cell.className = 'empty-state';
     cell.textContent = allSubscribers.length === 0
       ? 'No subscribers yet. Sign up on the public page or import a CSV.'
@@ -129,7 +129,31 @@ function renderSubscribers() {
     const updatedTd = document.createElement('td');
     updatedTd.textContent = formatDate(sub.updatedAt || sub.createdAt);
 
-    row.append(emailTd, nameTd, statusTd, sourceTd, updatedTd);
+    const actionsTd = document.createElement('td');
+    actionsTd.style.whiteSpace = 'nowrap';
+    if (sub.status !== 'unsubscribed') {
+      const unsubBtn = document.createElement('button');
+      unsubBtn.type = 'button';
+      unsubBtn.className = 'btn btn-secondary btn-sm';
+      unsubBtn.style.marginRight = '6px';
+      unsubBtn.textContent = 'Unsubscribe';
+      unsubBtn.addEventListener('click', async () => {
+        await adminFetch(`/api/admin/subscribers/${encodeURIComponent(sub.id)}/unsubscribe`, { method: 'POST' });
+        await Promise.all([loadStatus(), loadSubscribers()]);
+      });
+      actionsTd.appendChild(unsubBtn);
+    }
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-secondary btn-sm';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', async () => {
+      await adminFetch(`/api/admin/subscribers/${encodeURIComponent(sub.id)}`, { method: 'DELETE' });
+      await Promise.all([loadStatus(), loadSubscribers()]);
+    });
+    actionsTd.appendChild(delBtn);
+
+    row.append(emailTd, nameTd, statusTd, sourceTd, updatedTd, actionsTd);
     tbody.appendChild(row);
   }
 }
@@ -459,6 +483,53 @@ document.querySelectorAll('.tab-btn').forEach((tab) => {
 });
 
 document.getElementById('subscriber-search').addEventListener('input', renderSubscribers);
+
+document.getElementById('export-csv-btn').addEventListener('click', async () => {
+  const res = await fetch('/api/admin/subscribers/export', {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) return;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'subscribers.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('test-email-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const email = document.getElementById('test-email-to').value.trim();
+  const name = document.getElementById('test-email-name').value.trim();
+  const year = Number(document.getElementById('campaign-year').value || currentYear);
+  const resultEl = document.getElementById('test-email-result');
+  const btn = document.getElementById('send-test-btn');
+
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  resultEl.className = 'alert alert-info';
+  resultEl.textContent = 'Checking email and sending test...';
+
+  try {
+    const data = await adminFetch('/api/admin/email/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, name, action: 'send-test', year, checkMx: false }),
+    });
+    resultEl.className = 'alert alert-success';
+    resultEl.textContent = `Test email sent to ${data.check.email} (provider: ${data.mailResult.provider}).`;
+    await loadOutbox();
+  } catch (err) {
+    resultEl.className = 'alert alert-error';
+    resultEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send Test Email';
+  }
+});
 
 // Auto-restore session if token already saved
 if (getToken()) {

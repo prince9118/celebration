@@ -143,6 +143,27 @@ export class Store {
     return match;
   }
 
+  unsubscribeById(id) {
+    if (!id) return null;
+    const list = this.listSubscribers();
+    const match = list.find((item) => item.id === id);
+    if (!match) return null;
+    match.status = 'unsubscribed';
+    match.confirmToken = null;
+    match.updatedAt = new Date().toISOString();
+    this.saveSubscribers(list);
+    return match;
+  }
+
+  deleteById(id) {
+    if (!id) return false;
+    const list = this.listSubscribers();
+    const next = list.filter((item) => item.id !== id);
+    if (next.length === list.length) return false;
+    this.saveSubscribers(next);
+    return true;
+  }
+
   getDeliveryLog() {
     return readJson(this.deliveryLogFile, {});
   }

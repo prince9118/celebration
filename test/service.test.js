@@ -410,6 +410,31 @@ test('HTTP server end-to-end subscribe, confirm, admin status, and one-click uns
     assert.equal(processBatch.total, 2);
     assert.equal(processBatch.valid, 1);
     assert.equal(processBatch.invalid, 1);
+
+    // Admin CSV export
+    const exportRes = await fetch(`${baseUrl}/api/admin/subscribers/export`, {
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(exportRes.status, 200);
+    assert.match(exportRes.headers.get('content-type') || '', /text\/csv/);
+    const exportCsv = await exportRes.text();
+    assert.equal(exportCsv.includes('dana@example.com'), true);
+
+    // Admin unsubscribe & delete by ID
+    const dana = app.store.listSubscribers().find((s) => s.email === 'dana@example.com');
+    const adminUnsubRes = await fetch(`${baseUrl}/api/admin/subscribers/${dana.id}/unsubscribe`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(adminUnsubRes.status, 200);
+    assert.equal((await adminUnsubRes.json()).status, 'unsubscribed');
+
+    const adminDelRes = await fetch(`${baseUrl}/api/admin/subscribers/${dana.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(adminDelRes.status, 200);
+    assert.equal(app.store.listSubscribers().some((s) => s.id === dana.id), false);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });
