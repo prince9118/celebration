@@ -21,6 +21,41 @@ A zero-dependency Node.js (>= 20) email service that schedules and sends an annu
 - **Batching, rate limiting, and exponential-backoff retries**
 - **CSV importer** for pre-consented subscriber lists
 
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["Frontend (public/)"] --> Server["HTTP Server (src/server.js)"]
+  CLI["CLI (src/cli.js)"] --> Campaign["Campaign Runner (src/campaign.js)"]
+  Server --> Processor["Email Checker & Processor (src/emailProcessor.js)"]
+  Server --> Store["JSON Store (src/store.js)"]
+  Server --> Campaign
+  Scheduler["Timezone Scheduler (src/scheduler.js)"] --> Campaign
+  Campaign --> Store
+  Campaign --> Template["Template Renderer (src/template.js)"]
+  Campaign --> Mailer["Mailer (src/mailer.js)"]
+  Processor --> Store
+  Processor --> Mailer
+  Mailer --> DryRun["outbox/*.eml (dry-run)"]
+  Mailer --> SMTP["SMTP / STARTTLS"]
+  Mailer --> Resend["Resend HTTP API"]
+```
+
+### Module Breakdown
+
+| Path | Responsibility |
+| --- | --- |
+| `src/server.js` | Serves `public/` assets, public signup/check/confirm/unsubscribe routes, and Bearer-protected `/api/admin/*` endpoints |
+| `src/config.js` | Loads `.env` and validates server, schedule, rate-limit, SMTP, and Resend settings |
+| `src/store.js` | Atomic JSON persistence for `data/subscribers.json`, `data/delivery-log.json`, and `data/template.json` |
+| `src/emailProcessor.js` | Validates syntax, detects disposable domains and role-based prefixes, suggests domain typos, checks MX records, and processes `verify` / `subscribe` / `send-test` actions |
+| `src/template.js` | Renders HTML-escaped `text/plain` and `text/html` emails with `{{name}}`, `{{year}}`, `{{nextYear}}`, and `{{fromName}}` placeholders |
+| `src/mailer.js` | Builds RFC 5322 `multipart/alternative` MIME messages with `List-Unsubscribe` headers and sends via `dry-run`, `smtp`, or `resend` |
+| `src/campaign.js` | Runs idempotent yearly campaigns with batching, per-second rate limiting, and exponential-backoff retries |
+| `src/scheduler.js` | Polls `Intl.DateTimeFormat` in `TIMEZONE` and triggers the campaign once per year on `SEND_MONTH`/`SEND_DAY` at `SEND_TIME` |
+| `src/cli.js` | CLI entry point for `preview`, `send`, and `import` |
+| `public/` | Festive signup page (`index.html`, `app.js`), admin dashboard (`admin.html`, `admin.js`), snowfall canvas (`snow.js`), and shared styles (`styles.css`) |
+
 ## Quick Start
 
 1. Copy `.env.example` to `.env` and update your values:
