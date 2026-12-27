@@ -31,18 +31,24 @@
   <main class="container">
     <section class="hero">
       <div>
-        <div class="eyebrow"><span class="festive-ornament" aria-hidden="true">&#10052;</span> Annual December 25 Dispatch</div>
-        <h1>One warm message every December 25.</h1>
+        <div class="eyebrow"><span class="festive-ornament" aria-hidden="true">&#10052;</span> Christmas &amp; New Year Dispatch</div>
+        <h1>Celebrate Dec 25 &amp; Ring in the New Year.</h1>
         <p class="hero-lead">
-          Join our opt-in holiday mailing list to receive a thoughtful greeting once a year on
-          <strong id="schedule-text">December 25</strong>. Built with double opt-in consent,
+          Join our opt-in holiday mailing list for our annual greeting on
+          <strong id="schedule-text">December 25</strong> and New Year wishes. Built with double opt-in consent,
           timezone-aware scheduling, and instant one-click unsubscribe.
         </p>
 
         <div class="countdown-card" aria-live="polite">
           <div class="countdown-label">
             <span id="countdown-heading">Next Scheduled Send</span>
-            <span id="tz-label">UTC</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="countdown-tabs" role="tablist" aria-label="Countdown target">
+                <button class="countdown-tab active" id="cd-mode-xmas" type="button">Dec 25</button>
+                <button class="countdown-tab" id="cd-mode-ny" type="button">New Year (Jan 1)</button>
+              </div>
+              <span id="tz-label">UTC</span>
+            </div>
           </div>
           <div class="countdown-grid">
             <div class="countdown-cell">
@@ -128,7 +134,7 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>Celebration &mdash; Opt-In December 25 Email Service</span>
+      <span>Celebration &mdash; Christmas &amp; New Year Email Service</span>
       <span><a href="/health">Service Health</a> &middot; <a href="/admin">Admin Dashboard</a></span>
     </div>
   </footer>

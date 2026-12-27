@@ -47,33 +47,56 @@ function pad2(value) {
   return String(Math.max(0, Math.floor(value))).padStart(2, '0');
 }
 
-function startCountdown(schedule) {
+let activeSchedule = null;
+let countdownMode = 'xmas';
+let countdownTimer = null;
+
+function renderCountdown() {
+  if (!activeSchedule) return;
   const daysEl = document.getElementById('cd-days');
   const hoursEl = document.getElementById('cd-hours');
   const minsEl = document.getElementById('cd-mins');
   const secsEl = document.getElementById('cd-secs');
   const headingEl = document.getElementById('countdown-heading');
-  const { targetMs, year } = getNextScheduleTimestamp(schedule);
 
-  headingEl.textContent = `Countdown to ${MONTH_NAMES[schedule.month - 1]} ${schedule.day}, ${year} (${schedule.time})`;
+  const targetSchedule = countdownMode === 'ny'
+    ? { month: 1, day: 1, time: '00:00', timezone: activeSchedule.timezone }
+    : activeSchedule;
 
-  function update() {
-    const diffMs = Math.max(0, targetMs - Date.now());
-    const totalSecs = Math.floor(diffMs / 1000);
-    const days = Math.floor(totalSecs / 86400);
-    const hours = Math.floor((totalSecs % 86400) / 3600);
-    const mins = Math.floor((totalSecs % 3600) / 60);
-    const secs = totalSecs % 60;
+  const { targetMs, year } = getNextScheduleTimestamp(targetSchedule);
+  headingEl.textContent = countdownMode === 'ny'
+    ? `Countdown to New Year ${year} (Jan 1, 00:00)`
+    : `Countdown to ${MONTH_NAMES[targetSchedule.month - 1]} ${targetSchedule.day}, ${year} (${targetSchedule.time})`;
 
-    daysEl.textContent = String(days);
-    hoursEl.textContent = pad2(hours);
-    minsEl.textContent = pad2(mins);
-    secsEl.textContent = pad2(secs);
-  }
-
-  update();
-  setInterval(update, 1000);
+  const diffMs = Math.max(0, targetMs - Date.now());
+  const totalSecs = Math.floor(diffMs / 1000);
+  daysEl.textContent = String(Math.floor(totalSecs / 86400));
+  hoursEl.textContent = pad2(Math.floor((totalSecs % 86400) / 3600));
+  minsEl.textContent = pad2(Math.floor((totalSecs % 3600) / 60));
+  secsEl.textContent = pad2(totalSecs % 60);
 }
+
+function startCountdown(schedule) {
+  activeSchedule = schedule;
+  renderCountdown();
+  if (!countdownTimer) {
+    countdownTimer = setInterval(renderCountdown, 1000);
+  }
+}
+
+document.getElementById('cd-mode-xmas')?.addEventListener('click', () => {
+  countdownMode = 'xmas';
+  document.getElementById('cd-mode-xmas').classList.add('active');
+  document.getElementById('cd-mode-ny').classList.remove('active');
+  renderCountdown();
+});
+
+document.getElementById('cd-mode-ny')?.addEventListener('click', () => {
+  countdownMode = 'ny';
+  document.getElementById('cd-mode-ny').classList.add('active');
+  document.getElementById('cd-mode-xmas').classList.remove('active');
+  renderCountdown();
+});
 
 async function loadPublicInfo() {
   try {

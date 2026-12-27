@@ -19,14 +19,16 @@
   }
 
   function createFlake(startTop = false) {
+    const isGoldSparkle = Math.random() < 0.25;
     return {
       x: Math.random() * width,
       y: startTop ? -10 : Math.random() * height,
-      r: 1.4 + Math.random() * 2.8,
+      r: isGoldSparkle ? 1.6 + Math.random() * 2.2 : 1.4 + Math.random() * 2.8,
       speedY: 0.45 + Math.random() * 0.95,
       speedX: (Math.random() - 0.5) * 0.45,
       alpha: 0.35 + Math.random() * 0.55,
       sway: Math.random() * Math.PI * 2,
+      gold: isGoldSparkle,
     };
   }
 
@@ -55,7 +57,9 @@
 
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+      ctx.fillStyle = f.gold
+        ? `rgba(255, 209, 102, ${f.alpha})`
+        : `rgba(255, 255, 255, ${f.alpha})`;
       ctx.fill();
     }
     requestAnimationFrame(tick);

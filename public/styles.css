@@ -924,6 +924,31 @@ tbody tr:hover {
   border: 1px solid rgba(255, 214, 120, 0.25);
 }
 
+.countdown-tabs {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.countdown-tab {
+  border: 0;
+  background: transparent;
+  color: #d1fae5;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.countdown-tab.active {
+  background: #ffd166;
+  color: #0f3d2e;
+}
+
 .suggestion-btn {
   border: 0;
   background: transparent;
