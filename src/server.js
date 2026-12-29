@@ -231,6 +231,12 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
         return sendJson(res, 200, {
           fromName: config.fromName,
           emailSubject: activeTemplate.subject,
+          memo: {
+            headline: activeTemplate.headline,
+            subtitle: activeTemplate.subtitle,
+            body: activeTemplate.body,
+            signOff: activeTemplate.signOff,
+          },
           mailMode: config.mailMode,
           subscribedCount: stats.subscribed,
           schedule: {
@@ -593,6 +599,15 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
 
         if (req.method === 'GET' && pathname === '/api/admin/outbox') {
           return sendJson(res, 200, { files: listOutboxFiles(config.outboxDir) });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/admin/deliveries') {
+          const year = Number(searchParams.get('year') || getZonedDateParts(new Date(), config.timezone).year);
+          const deliveryMap = store.getYearDeliveryMap(year);
+          const deliveries = Object.entries(deliveryMap)
+            .map(([email, entry]) => ({ email, ...entry }))
+            .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+          return sendJson(res, 200, { year, count: deliveries.length, deliveries });
         }
 
         if (req.method === 'GET' && pathname === '/api/admin/outbox/file') {

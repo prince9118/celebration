@@ -296,8 +296,55 @@ async function loadOutbox() {
   }
 }
 
+async function loadDeliveries() {
+  const year = Number(document.getElementById('campaign-year').value || currentYear);
+  const data = await adminFetch(`/api/admin/deliveries?year=${encodeURIComponent(year)}`);
+  const list = data.deliveries || [];
+  document.getElementById('deliveries-count-badge').textContent =
+    `${list.length} record${list.length === 1 ? '' : 's'}`;
+
+  const tbody = document.getElementById('deliveries-tbody');
+  tbody.textContent = '';
+
+  if (list.length === 0) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 5;
+    cell.className = 'empty-state';
+    cell.textContent = `No deliveries recorded for ${data.year} yet.`;
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    return;
+  }
+
+  for (const item of list) {
+    const row = document.createElement('tr');
+    const emailTd = document.createElement('td');
+    emailTd.textContent = item.email;
+    emailTd.style.fontWeight = '600';
+
+    const statusTd = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = `badge ${item.status === 'sent' ? 'badge-success' : 'badge-danger'}`;
+    badge.textContent = item.status;
+    statusTd.appendChild(badge);
+
+    const providerTd = document.createElement('td');
+    providerTd.textContent = item.provider || '—';
+
+    const attemptsTd = document.createElement('td');
+    attemptsTd.textContent = String(item.attempts || 1);
+
+    const timeTd = document.createElement('td');
+    timeTd.textContent = formatDate(item.sentAt || item.updatedAt);
+
+    row.append(emailTd, statusTd, providerTd, attemptsTd, timeTd);
+    tbody.appendChild(row);
+  }
+}
+
 async function refreshAll() {
-  await Promise.all([loadStatus(), loadSubscribers(), loadTemplate(), loadOutbox()]);
+  await Promise.all([loadStatus(), loadSubscribers(), loadTemplate(), loadOutbox(), loadDeliveries()]);
   await loadPreview(readTemplateForm());
 }
 
@@ -463,7 +510,7 @@ document.getElementById('campaign-form').addEventListener('submit', async (event
       resultEl.textContent =
         `Done (${data.dryRun ? 'dry-run' : 'live'}) — Eligible: ${data.eligible}, Sent: ${data.sent}, Failed: ${data.failed}, Already sent: ${data.alreadySent}`;
     }
-    await Promise.all([loadStatus(), loadOutbox()]);
+    await Promise.all([loadStatus(), loadOutbox(), loadDeliveries()]);
   } catch (err) {
     resultEl.className = 'alert alert-error';
     resultEl.textContent = err.message;

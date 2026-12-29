@@ -270,6 +270,30 @@
         </div>
       </section>
 
+      <!-- Delivery History -->
+      <section class="card" style="margin-bottom:20px;">
+        <div class="card-header">
+          <h2>Delivery History</h2>
+          <span class="badge badge-muted" id="deliveries-count-badge">0 records</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Status</th>
+                <th>Provider</th>
+                <th>Attempts</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="deliveries-tbody">
+              <tr><td colspan="5" class="empty-state">No deliveries recorded for this year yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- Outbox Viewer -->
       <section class="card">
         <div class="card-header">

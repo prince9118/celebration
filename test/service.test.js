@@ -435,6 +435,15 @@ test('HTTP server end-to-end subscribe, confirm, admin status, and one-click uns
     });
     assert.equal(adminDelRes.status, 200);
     assert.equal(app.store.listSubscribers().some((s) => s.id === dana.id), false);
+
+    // Admin delivery history endpoint
+    const deliveriesRes = await fetch(`${baseUrl}/api/admin/deliveries?year=2026`, {
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(deliveriesRes.status, 200);
+    const deliveriesData = await deliveriesRes.json();
+    assert.equal(deliveriesData.year, 2026);
+    assert.equal(Array.isArray(deliveriesData.deliveries), true);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });

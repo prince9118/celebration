@@ -117,6 +117,19 @@ async function loadPublicInfo() {
       `${count} confirmed subscriber${count === 1 ? '' : 's'}`;
     document.getElementById('mode-badge').textContent = `Mode: ${info.mailMode}`;
 
+    if (info.memo) {
+      const year = info.currentLocal?.year || new Date().getFullYear();
+      const fill = (text) =>
+        String(text || '')
+          .replace(/\{\{\s*year\s*\}\}/g, String(year))
+          .replace(/\{\{\s*nextYear\s*\}\}/g, String(year + 1))
+          .replace(/\{\{\s*fromName\s*\}\}/g, info.fromName);
+      if (info.memo.headline) document.getElementById('memo-headline').textContent = fill(info.memo.headline);
+      if (info.memo.subtitle) document.getElementById('memo-subtitle').textContent = fill(info.memo.subtitle);
+      if (info.memo.body) document.getElementById('memo-body').textContent = fill(info.memo.body);
+      document.getElementById('memo-signoff').textContent = `${fill(info.memo.signOff || 'Warm regards,')} ${info.fromName}`;
+    }
+
     startCountdown(info.schedule);
   } catch (err) {
     console.error('Failed to load service info:', err);
