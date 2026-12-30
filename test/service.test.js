@@ -444,6 +444,19 @@ test('HTTP server end-to-end subscribe, confirm, admin status, and one-click uns
     const deliveriesData = await deliveriesRes.json();
     assert.equal(deliveriesData.year, 2026);
     assert.equal(Array.isArray(deliveriesData.deliveries), true);
+
+    // Readiness & security headers
+    const readyRes = await fetch(`${baseUrl}/ready`);
+    assert.equal(readyRes.status, 200);
+    assert.equal(readyRes.headers.get('x-frame-options'), 'DENY');
+
+    const readinessRes = await fetch(`${baseUrl}/api/admin/readiness`, {
+      headers: { Authorization: 'Bearer secret-test-token' },
+    });
+    assert.equal(readinessRes.status, 200);
+    const readiness = await readinessRes.json();
+    assert.equal(readiness.ready, false);
+    assert.equal(readiness.checks.length, 4);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });

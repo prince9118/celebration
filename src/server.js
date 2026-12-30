@@ -42,6 +42,8 @@ function sendJson(res, status, data) {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(payload),
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
   });
   res.end(payload);
 }
@@ -51,6 +53,8 @@ function sendHtml(res, status, html) {
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Length': Buffer.byteLength(html),
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
   });
   res.end(html);
 }
@@ -249,6 +253,10 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
         });
       }
 
+      if (req.method === 'GET' && pathname === '/ready') {
+        return sendJson(res, 200, { ready: true });
+      }
+
       if (req.method === 'GET' && pathname === '/health') {
         const local = getZonedDateParts(new Date(), config.timezone);
         return sendJson(res, 200, {
@@ -389,6 +397,40 @@ export function createApp({ config = loadConfig(), logger = console } = {}) {
       if (pathname.startsWith('/api/admin/')) {
         if (!isAuthorized(req, config.adminToken)) {
           return sendJson(res, 401, { error: 'Unauthorized. Provide Authorization: Bearer <ADMIN_TOKEN>.' });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/admin/readiness') {
+          const checks = [
+            {
+              id: 'admin-token',
+              label: 'Strong ADMIN_TOKEN configured',
+              ok: config.adminToken !== 'change-this-admin-token' && config.adminToken.length >= 16,
+            },
+            {
+              id: 'base-url',
+              label: 'Public HTTPS BASE_URL configured',
+              ok: config.baseUrl.startsWith('https://'),
+            },
+            {
+              id: 'mailing-address',
+              label: 'Physical MAILING_ADDRESS set (CAN-SPAM)',
+              ok: !config.mailingAddress.includes('Update MAILING_ADDRESS'),
+            },
+            {
+              id: 'mail-mode',
+              label: 'Live mail provider configured (smtp or resend)',
+              ok: config.mailMode === 'smtp'
+                ? Boolean(config.smtp.host && config.smtp.user && config.smtp.pass)
+                : config.mailMode === 'resend'
+                  ? Boolean(config.resendApiKey)
+                  : false,
+            },
+          ];
+          return sendJson(res, 200, {
+            ready: checks.every((c) => c.ok),
+            mailMode: config.mailMode,
+            checks,
+          });
         }
 
         if (req.method === 'GET' && pathname === '/api/admin/status') {

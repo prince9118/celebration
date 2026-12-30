@@ -343,8 +343,30 @@ async function loadDeliveries() {
   }
 }
 
+async function loadReadiness() {
+  const data = await adminFetch('/api/admin/readiness');
+  const badge = document.getElementById('readiness-badge');
+  badge.textContent = data.ready ? 'Ready for Production' : 'Action Needed';
+  badge.className = `badge ${data.ready ? 'badge-success' : 'badge-warning'}`;
+
+  const list = document.getElementById('readiness-list');
+  list.textContent = '';
+  for (const check of data.checks || []) {
+    const item = document.createElement('div');
+    item.style.padding = '10px 12px';
+    item.style.borderRadius = '8px';
+    item.style.border = '1px solid var(--border)';
+    item.style.background = check.ok ? 'var(--success-soft)' : 'var(--warning-soft)';
+    item.style.color = check.ok ? 'var(--success)' : 'var(--warning)';
+    item.style.fontSize = '13px';
+    item.style.fontWeight = '600';
+    item.textContent = `${check.ok ? '✓' : '!'} ${check.label}`;
+    list.appendChild(item);
+  }
+}
+
 async function refreshAll() {
-  await Promise.all([loadStatus(), loadSubscribers(), loadTemplate(), loadOutbox(), loadDeliveries()]);
+  await Promise.all([loadStatus(), loadSubscribers(), loadTemplate(), loadOutbox(), loadDeliveries(), loadReadiness()]);
   await loadPreview(readTemplateForm());
 }
 
