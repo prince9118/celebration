@@ -17,13 +17,19 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">&#10022;</span>
-        <span id="brand-name">Holiday Greetings</span>
+        <span class="brand-mark brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l2.2 4.8L19 9l-4.8 2.2L12 16l-2.2-4.8L5 9l4.8-2.2L12 2z" fill="#ffd166" stroke="#ffd166"/>
+            <circle cx="19" cy="18" r="1.5" fill="#ffd166" stroke="none"/>
+            <circle cx="5" cy="18" r="1.5" fill="#72efdd" stroke="none"/>
+          </svg>
+        </span>
+        <span id="brand-name">Happy New Year 2027</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <button class="btn btn-secondary btn-sm" id="snow-toggle-btn" type="button" aria-pressed="true">Snow: On</button>
-        <a class="nav-link active" href="/">Subscribe</a>
-        <a class="nav-link" href="/admin">Admin Dashboard</a>
+        <a class="nav-link active" href="/">Event &amp; RSVP</a>
+        <a class="nav-link" href="/admin">Planner Admin</a>
       </nav>
     </div>
   </header>
@@ -31,12 +37,11 @@
   <main class="container">
     <section class="hero">
       <div>
-        <div class="eyebrow"><span class="festive-ornament" aria-hidden="true">&#10052;</span> Christmas &amp; New Year Dispatch</div>
-        <h1>Celebrate Dec 25 &amp; Ring in the New Year.</h1>
+        <div class="eyebrow"><span class="festive-ornament" aria-hidden="true">&#127867;</span> New Year 2027 &bull; Celebration On!</div>
+        <h1>Cheers to 2027! Plan, Celebrate &amp; Dispatch &#127866;</h1>
         <p class="hero-lead">
-          Join our opt-in holiday mailing list for our annual greeting on
-          <strong id="schedule-text">December 25</strong> and New Year wishes. Built with double opt-in consent,
-          timezone-aware scheduling, and instant one-click unsubscribe.
+          Welcome to our annual Christmas &amp; New Year event planner. RSVP to the guest list for our scheduled greeting on
+          <strong id="schedule-text">December 25</strong> and New Year wishes.
         </p>
 
         <div class="countdown-card" aria-live="polite">
@@ -79,7 +84,7 @@
 
       <div class="card signup-card">
         <h2>Join the Holiday List</h2>
-        <p class="card-subtitle">Only verified opt-in addresses receive the December 25 greeting.</p>
+        <p class="card-subtitle">RSVP with your verified email to receive event updates and our Dec 25 greeting.</p>
 
         <form id="subscribe-form" novalidate>
           <div class="field">
@@ -108,6 +113,29 @@
 
         <div id="form-feedback" class="alert hidden" role="status"></div>
         <p class="form-footnote">No spam, no third-party sharing. Unsubscribe anytime with one click.</p>
+      </div>
+    </section>
+
+    <section class="timeline-section" aria-label="Event Schedule">
+      <div class="timeline-grid">
+        <article class="timeline-card">
+          <div class="timeline-date">Dec 25 &middot; 09:00 IST</div>
+          <h3>Christmas Morning Dispatch</h3>
+          <p>Automated holiday greeting sent to all confirmed opt-in guests.</p>
+          <span class="badge badge-evergreen">Scheduled</span>
+        </article>
+        <article class="timeline-card">
+          <div class="timeline-date">Dec 31 &middot; 23:59 IST</div>
+          <h3>New Year's Eve Countdown</h3>
+          <p>Live countdown and golden sparkle celebration on the event page.</p>
+          <span class="badge badge-gold">Celebration</span>
+        </article>
+        <article class="timeline-card">
+          <div class="timeline-date">Jan 01 &middot; 00:00 IST</div>
+          <h3>New Year Kickoff</h3>
+          <p>Ring in the New Year with your community and guest list.</p>
+          <span class="badge badge-muted">Upcoming</span>
+        </article>
       </div>
     </section>
 
