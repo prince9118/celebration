@@ -60,12 +60,12 @@ function renderCountdown() {
   const headingEl = document.getElementById('countdown-heading');
 
   const targetSchedule = countdownMode === 'ny'
-    ? { month: 1, day: 1, time: '00:00', timezone: activeSchedule.timezone }
+    ? { month: 12, day: 25, time: '09:00', timezone: activeSchedule.timezone }
     : activeSchedule;
 
   const { targetMs, year } = getNextScheduleTimestamp(targetSchedule);
   headingEl.textContent = countdownMode === 'ny'
-    ? `Countdown to New Year ${year} (Jan 1, 00:00)`
+    ? `Countdown to Dec 25, ${year} (09:00)`
     : `Countdown to ${MONTH_NAMES[targetSchedule.month - 1]} ${targetSchedule.day}, ${year} (${targetSchedule.time})`;
 
   const diffMs = Math.max(0, targetMs - Date.now());

@@ -34,11 +34,11 @@ function textToHtmlParagraphs(text, baseStyle) {
 export function getDefaultTemplate(config) {
   return {
     subject: config.emailSubject,
-    headline: 'Happy December 25!',
-    subtitle: "Season's Greetings {{year}}",
+    headline: 'Happy Makar Sankranti!',
+    subtitle: 'Harvest & Kite Festival {{year}}',
     greeting: 'Hi {{name}},',
-    body: 'Wishing you a warm, peaceful, and joyful December 25th, along with health and happiness in {{nextYear}}!',
-    closing: 'Thank you for opting in to receive our annual holiday note.',
+    body: 'Wishing you joy, warmth, and soaring success this Makar Sankranti {{year}}!',
+    closing: 'Thank you for opting in to receive our festival greetings.',
     signOff: 'Warm regards,',
   };
 }

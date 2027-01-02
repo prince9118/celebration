@@ -57,7 +57,7 @@ test('template escapes HTML and includes unsubscribe URL and mailing address', (
   assert.equal(rendered.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), true);
   assert.equal(rendered.html.includes('https://mail.example.org/unsubscribe?token=tok123'), true);
   assert.equal(rendered.text.includes('42 Main St, City'), true);
-  assert.equal(rendered.text.includes('2027'), true);
+  assert.equal(rendered.text.includes('2026'), true);
 });
 
 test('MIME builder includes List-Unsubscribe and one-click POST headers', () => {
@@ -229,8 +229,8 @@ test('HTTP server end-to-end subscribe, confirm, admin status, and one-click uns
     const infoRes = await fetch(`${baseUrl}/api/public/info`);
     assert.equal(infoRes.status, 200);
     const infoData = await infoRes.json();
-    assert.equal(infoData.schedule.month, 12);
-    assert.equal(infoData.schedule.day, 25);
+    assert.equal(infoData.schedule.month, 1);
+    assert.equal(infoData.schedule.day, 14);
 
     // Admin preview endpoint
     const previewRes = await fetch(`${baseUrl}/api/admin/preview?name=Maya&year=2026`, {
